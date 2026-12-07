@@ -88,7 +88,8 @@ export default function AdminSignUp() {
                 Lead every matchday with confidence.
               </h1>
               <p className="mt-5 max-w-sm text-base leading-relaxed text-muted">
-                Request administrator access to manage stadium and match details.
+                Request administrator access to manage stadium and match
+                details.
               </p>
             </div>
           </div>

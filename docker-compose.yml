@@ -4,7 +4,7 @@ x-build-args: &build-args
 
 services:
   mongo:
-    container_name: football-ticket-booking-mongo
+    container_name: matchday-booking-engine_mongo
     image: mongo:9.0.8
     ports:
       - "127.0.0.1:27017:27017"
@@ -19,7 +19,7 @@ services:
     restart: unless-stopped
 
   backend:
-    container_name: football-ticket-booking-backend
+    container_name: matchday-booking-engine_backend
     build:
       context: .
       dockerfile: backend/Dockerfile.dev
@@ -29,7 +29,7 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      MONGO_URI: mongodb://mongo:27017/football
+      MONGO_URI: mongodb://mongo:27017/matchday
     volumes:
       - ./backend:/app/backend
       - /app/backend/node_modules
@@ -38,7 +38,7 @@ services:
         condition: service_healthy
 
   frontend:
-    container_name: football-ticket-booking-frontend
+    container_name: matchday-booking-engine_frontend
     build:
       context: .
       dockerfile: frontend/Dockerfile.dev

@@ -31,7 +31,7 @@ export default function LogIn() {
               </p>
             </div>
             <p className="text-[0.65rem] font-medium uppercase tracking-[0.22em] text-muted">
-              The Matchday <span className="mx-2 text-champagne/50">/</span>{" "}
+              Matchday Booking Engine <span className="mx-2 text-champagne/50">/</span>{" "}
               Matchday reservations
             </p>
           </div>
@@ -97,7 +97,7 @@ export default function LogIn() {
           </div>
 
           <p className="mt-8 border-t border-border-subtle pt-6 text-center text-sm text-muted">
-            New to The Matchday?{" "}
+            New to Matchday Booking Engine?{" "}
             <NavLink
               to="/signup"
               className="font-semibold text-champagne hover:text-beige hover:underline!"

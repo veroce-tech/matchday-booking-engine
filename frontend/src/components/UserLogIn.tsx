@@ -209,7 +209,7 @@ export default function UserLogIn() {
 
           <div className="mt-6 text-center text-sm text-muted">
             <p className="flex items-center justify-center gap-1.5">
-              <span>New to The Matchday?</span>
+              <span>New to Matchday Booking Engine?</span>
               <NavLink
                 to="/signup/user_signup"
                 className="font-semibold text-champagne hover:text-beige hover:underline"

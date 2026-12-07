@@ -1,6 +1,6 @@
-# The Matchday
+# Matchday Booking Engine
 
-The Matchday offers an elevated way to discover soccer matches, explore stadiums, and reserve seats. Guests can review seat availability and complete reservations through a clear, account-based experience. Administrators can manage the match schedule after their access has been approved.
+Matchday Booking Engine offers an elevated way to discover soccer matches, explore stadiums, and reserve seats. Guests can review seat availability and complete reservations through a clear, account-based experience. Administrators can manage the match schedule after their access has been approved.
 
 ## Features
 

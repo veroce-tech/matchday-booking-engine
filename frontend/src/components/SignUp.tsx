@@ -32,7 +32,7 @@ export default function SignUp() {
               </p>
             </div>
             <p className="text-[0.65rem] font-medium uppercase tracking-[0.22em] text-muted">
-              The Matchday <span className="mx-2 text-champagne/50">/</span>{" "}
+              Matchday Booking Engine <span className="mx-2 text-champagne/50">/</span>{" "}
               Matchday reservations
             </p>
           </div>

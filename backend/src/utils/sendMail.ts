@@ -60,7 +60,7 @@ export const sendAdminApprovalEmail = async (
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="color-scheme" content="dark">
       <meta name="supported-color-schemes" content="dark">
-      <title>Administrator Access Review | The Matchday</title>
+      <title>Administrator Access Review | Matchday Booking Engine</title>
       <style>
         @media only screen and (max-width: 560px) {
           .email-shell { padding: 20px 12px !important; }
@@ -127,7 +127,7 @@ export const sendAdminApprovalEmail = async (
               </tr>
               <tr>
                 <td style="padding: 18px 42px; border-top: 1px solid rgba(242,235,221,0.1); color: #8f8576; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 10px; line-height: 1.7;">
-                  This confidential notice was sent automatically by The Matchday. If you do not recognize this request, please decline it.
+                  This confidential notice was sent automatically by Matchday Booking Engine. If you do not recognize this request, please decline it.
                 </td>
               </tr>
             </table>
@@ -139,7 +139,7 @@ export const sendAdminApprovalEmail = async (
   `
 
   await transporter.sendMail({
-    from: `"The Matchday | Administrator Services" <${emailSender}>`,
+    from: `"Matchday Booking Engine | Administrator Services" <${emailSender}>`,
     to: emailTo,
     subject: `Administrator access request: ${userEmail}`,
     html: htmlContent,
@@ -166,15 +166,15 @@ export const sendPasswordResetEmail = async (
   const safeResetUrl = escapeHtml(resetUrl)
 
   await transporter.sendMail({
-    from: `"The Matchday | Account Services" <${emailSender}>`,
+    from: `"Matchday Booking Engine | Account Services" <${emailSender}>`,
     to: userEmail,
-    subject: "Reset your password | The Matchday",
+    subject: "Reset your password | Matchday Booking Engine",
     html: `
       <!doctype html>
       <html lang="en">
         <body style="margin:0;padding:40px 20px;background:#11100e;color:#f2ebdd;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
           <main style="max-width:600px;margin:0 auto;padding:36px;background:#1b1915;border:1px solid rgba(242,235,221,.14);border-radius:20px;">
-            <p style="margin:0;color:#d6c19b;font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;">The Matchday · Guest Services</p>
+            <p style="margin:0;color:#d6c19b;font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;">Matchday Booking Engine · Guest Services</p>
             <h1 style="margin:24px 0 12px;font-family:Manrope,Inter,sans-serif;font-size:28px;font-weight:600;">Reset your password</h1>
             <p style="color:#c9c0b1;font-size:15px;line-height:1.7;">We received a request to update your account password. Use the secure link below within one hour. If you did not request this change, no further action is required.</p>
             <p style="margin:28px 0;">
