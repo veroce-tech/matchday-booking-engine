@@ -1,6 +1,6 @@
 # Matchday Booking Engine
 
-Matchday Booking Engine offers an elevated way to discover soccer matches, explore stadiums, and reserve seats. Guests can review seat availability and complete reservations through a clear, account-based experience. Administrators can manage the match schedule after their access has been approved.
+Purpose-built for booking association football (soccer) matchday tickets, Matchday Booking Engine offers an elevated platform to discover fixtures, explore stadiums, and reserve seats. Guests can review real-time seat availability and complete reservations through a refined, account-based experience, while administrators manage the match schedule upon access approval.
 
 ## Features
 
@@ -14,8 +14,8 @@ Reservations do not collect payment at this time. Integrate a payment provider b
 
 ## Requirements
 
-- Node.js 26.14 or later.
-- pnpm 12.25.1.
+- Node.js 22.0 or later.
+- pnpm 11.0 or later.
 - MongoDB, either running locally or through Docker Compose.
 
 ## Configure and run
