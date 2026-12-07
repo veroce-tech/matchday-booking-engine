@@ -39,10 +39,10 @@ export default function NavBar() {
           </span>
           <span className="hidden sm:block">
             <span className="block font-display text-sm font-semibold tracking-[0.08em] text-beige">
-              THE MATCHDAY
+              VELOCE PITCH
             </span>
             <span className="mt-0.5 block text-[0.6rem] uppercase tracking-[0.2em] text-muted">
-              Matchday reservations
+              MATCHDAY RESERVATIONS
             </span>
           </span>
         </NavLink>
@@ -54,11 +54,8 @@ export default function NavBar() {
           <NavLink to="/dashboard" className={navClass}>
             Discover
           </NavLink>
-          <NavLink to="/venues" className={navClass}>
-            Stadiums
-          </NavLink>
           <NavLink to="/fixtures" className={navClass}>
-            Matches
+            Fixtures
           </NavLink>
           <NavLink to="/guideline" className={`${navClass} hidden md:block`}>
             The experience
@@ -93,12 +90,18 @@ export default function NavBar() {
                   >
                     Profile
                   </NavLink>
+                  <NavLink
+                    to="/history"
+                    className="block rounded-lg px-3 py-2 text-sm text-beige transition-colors hover:bg-surface-elevated focus-visible:bg-surface-elevated"
+                  >
+                    Reservation history
+                  </NavLink>
                   {user.role === "admin" && (
                     <NavLink
                       to="/admin/fixtures"
                       className="block rounded-lg px-3 py-2 text-sm text-beige transition-colors hover:bg-surface-elevated focus-visible:bg-surface-elevated"
                     >
-                      Manage matches
+                      Manage fixtures
                     </NavLink>
                   )}
                   <button

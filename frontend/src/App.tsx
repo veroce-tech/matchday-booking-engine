@@ -2,6 +2,7 @@ import { Navigate, NavLink, Outlet, Route, Routes } from "react-router-dom"
 import AdminLogIn from "./components/AdminLogIn"
 import AdminSignUp from "./components/AdminSignUp"
 import BookingForm from "./components/BookingForm"
+import BookingHistory from "./components/BookingHistory"
 import Dashboard from "./components/Dashboard"
 import FAQ from "./components/FAQ"
 import Fixtures from "./components/Fixtures"
@@ -13,7 +14,6 @@ import Profile from "./components/Profile"
 import SignUp from "./components/SignUp"
 import UserLogIn from "./components/UserLogIn"
 import UserSignUp from "./components/UserSignUp"
-import Venues from "./components/Venues"
 import { useAuth, type User } from "./context/AuthContext"
 import PaymentSuccess from "./components/PaymentSuccess"
 import PaymentCancel from "./components/PaymentCancel"
@@ -29,7 +29,7 @@ function Layout() {
       <footer className="border-t border-border-subtle bg-surface/25 px-5 py-6 sm:px-8 lg:px-12">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 text-xs text-text-muted sm:flex-row sm:items-center">
           <p className="font-display text-sm font-semibold tracking-[0.08em] text-beige">
-            THE MATCHDAY{" "}
+            VELOCE PITCH{" "}
             <span className="font-sans font-normal text-text-muted">
               · Matchday reservations
             </span>
@@ -39,13 +39,13 @@ function Layout() {
               to="/fixtures"
               className="transition-colors hover:text-champagne"
             >
-              Matches
+              Fixtures
             </NavLink>
             <NavLink
-              to="/venues"
+              to="/booking/form"
               className="transition-colors hover:text-champagne"
             >
-              Stadiums
+              Booking
             </NavLink>
             <NavLink
               to="/faq"
@@ -99,8 +99,6 @@ function App() {
             <Route path="user_login" element={<UserLogIn />} />
           </Route>
           <Route path="fixtures" element={<Fixtures />} />
-          <Route path="venues" element={<Venues />} />
-          <Route path="booking" element={<Navigate to="/venues" replace />} />
           <Route path="guideline" element={<Guideline />} />
           <Route path="faq" element={<FAQ />} />
           <Route path="forgot-password" element={<PasswordReset />} />
@@ -108,6 +106,7 @@ function App() {
           <Route element={<RequireUser />}>
             <Route path="profile" element={<Profile />} />
             <Route path="booking/form" element={<BookingForm />} />
+            <Route path="history" element={<BookingHistory />} />
             <Route path="payment/success" element={<PaymentSuccess />} />
           </Route>
           <Route element={<RequireUser role="admin" />}>

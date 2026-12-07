@@ -6,7 +6,7 @@ const clientErrorMessages: Record<number, string> = {
   403: "You do not have permission to perform this action.",
   404: "The requested resource could not be found.",
   409: "Your request could not be completed because it conflicts with the current state. Please review your details and try again.",
-  413: "The submitted request exceeds the permitted size. Please refine your submission and try again.",
+  413: "Your submission exceeds the permitted size. Please reduce its size and try again.",
   429: "Too many requests. Please wait a moment and try again.",
 }
 

@@ -5,7 +5,12 @@ import App from "./App"
 import { AuthProvider } from "./context/AuthContext"
 import "./index.css"
 
-createRoot(document.getElementById("root")!).render(
+const rootElement = document.getElementById("root")
+if (!rootElement) {
+  throw new Error("The application root element is missing.")
+}
+
+createRoot(rootElement).render(
   <StrictMode>
     <AuthProvider>
       <BrowserRouter>

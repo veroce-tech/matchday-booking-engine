@@ -28,13 +28,13 @@ export interface Fixture {
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === "string" && value.trim().length > 0
 
-const parseFixture = (value: unknown): Fixture | null => {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return null
-  }
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
 
-  const record = value as Record<string, unknown>
-  const { competition, home, away, date, time, venue, _id } = record
+const parseFixture = (value: unknown): Fixture | null => {
+  if (!isRecord(value)) return null
+
+  const { competition, home, away, date, time, venue, _id } = value
   const dateValue =
     date instanceof Date
       ? Number.isNaN(date.getTime())
@@ -67,18 +67,9 @@ const parseFixture = (value: unknown): Fixture | null => {
 }
 
 const parseFixturesResponse = (value: unknown): Fixture[] | null => {
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    Array.isArray(value) ||
-    !Array.isArray((value as Record<string, unknown>).fixtures)
-  ) {
-    return null
-  }
+  if (!isRecord(value) || !Array.isArray(value.fixtures)) return null
 
-  const parsedFixtures = (value as { fixtures: unknown[] }).fixtures.map(
-    parseFixture,
-  )
+  const parsedFixtures = value.fixtures.map(parseFixture)
   if (parsedFixtures.some((fixture) => fixture === null)) {
     return null
   }
@@ -155,7 +146,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         })
 
         if (res.ok) {
-          const data = await res.json()
+          const data: unknown = await res.json()
+          if (!isRecord(data) || !Object.hasOwn(data, "user")) {
+            throw new Error("Session response has an invalid shape")
+          }
           setUser(validateUserCredentials(data.user))
         } else {
           throw new Error(`Session request failed with status ${res.status}`)

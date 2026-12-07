@@ -43,10 +43,10 @@ export default function LogIn() {
               Account access
             </p>
             <h2 className="mt-3 font-display text-3xl font-semibold tracking-normal text-beige">
-              Select your account
+              Choose an account type
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              Choose the account you would like to access.
+              Choose the account you want to access.
             </p>
           </div>
 
@@ -64,7 +64,7 @@ export default function LogIn() {
                     Guest account
                   </span>
                   <span className="mt-1 block text-sm text-muted">
-                    Explore matches and plan your next matchday
+                    Browse fixtures and reserve seats
                   </span>
                 </span>
               </span>
@@ -83,10 +83,10 @@ export default function LogIn() {
                 </span>
                 <span>
                   <span className="block text-base font-semibold text-beige">
-                    Stadium administration
+                    Fixture administration
                   </span>
                   <span className="mt-1 block text-sm text-muted">
-                    Manage stadium and match details
+                    Manage fixtures and venue details
                   </span>
                 </span>
               </span>

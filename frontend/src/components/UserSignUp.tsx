@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from "react"
 import { NavLink, useNavigate } from "react-router-dom"
 import { useAuth } from "../context/AuthContext"
 import validateUserCredentials from "../context/validateUserCredentials"
+import { parseAuthResponse } from "../utils/authResponse"
 
 export default function UserSignUp() {
   const [name, setName] = useState("")
@@ -31,14 +32,14 @@ export default function UserSignUp() {
         body: JSON.stringify({ username: name, email, password, role }),
       })
 
-      const data = await res.json()
+      const data = parseAuthResponse(await res.json())
 
       if (!res.ok) {
         if (data.errors) {
           setErrors(data.errors)
         } else {
           setServerErrors(
-            data.message ||
+            data.message ??
               "We could not create your account. Please check your information and try again.",
           )
         }
@@ -47,15 +48,15 @@ export default function UserSignUp() {
 
       if (res.status === 202) {
         setServerNotice(
-          data.message ||
+          data.message ??
             "Your request has been received and is under review.",
         )
         return
       }
 
-      if (!data.user) {
+      if (data.user === undefined) {
         setServerErrors(
-          data.message ||
+          data.message ??
             "We could not complete your account setup. Please try again.",
         )
         return
@@ -96,8 +97,8 @@ export default function UserSignUp() {
                 Make room for an exceptional matchday.
               </h1>
               <p className="mt-5 max-w-sm text-base leading-relaxed text-muted">
-                Create an account to explore matches, review seating options,
-                and plan your next matchday.
+                Create an account to browse upcoming matches, compare seat
+                prices, and reserve up to six seats.
               </p>
             </div>
           </div>
@@ -185,7 +186,7 @@ export default function UserSignUp() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="luxury-button luxury-button-primary w-full rounded-xl px-5 py-3.5 transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beige active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
+                className="luxury-button luxury-button-primary w-full rounded-xl px-5 py-3.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beige disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting ? "Creating your account..." : "Create account"}
               </button>

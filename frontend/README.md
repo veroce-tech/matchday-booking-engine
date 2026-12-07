@@ -1,6 +1,6 @@
 # Matchday Booking Engine Frontend
 
-Matchday Booking Engine Frontend is a React and TypeScript application for exploring soccer matches, stadiums, and seat reservations.
+The Matchday Booking Engine frontend is a React and TypeScript application for browsing soccer fixtures, reviewing venue and seat availability, reserving seats, and managing account details and reservation history.
 
 ## Development
 

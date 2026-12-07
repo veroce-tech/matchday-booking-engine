@@ -2,7 +2,6 @@ import type { Request, Response } from "express"
 import { Types } from "mongoose"
 import { z } from "zod"
 import { Fixture } from "../models/Fixtures.js"
-import { Booking } from "../models/Booking.js"
 
 const fixtureSchema = z.object({
   competition: z
@@ -135,8 +134,6 @@ export const deleteFixture = async (req: Request, res: Response) => {
         .status(404)
         .json({ message: "We could not find the requested match." })
     }
-    await Booking.deleteMany({ fixture: fixtureId })
-
     return res
       .status(200)
       .json({ message: "The match has been removed from the schedule." })

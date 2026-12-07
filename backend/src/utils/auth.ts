@@ -15,7 +15,10 @@ const authCookieOptions = () => ({
   path: "/",
 })
 
-const PRIVILEGED_ADMIN_EMAILS = new Set(["archon.eng@gmail.com"])
+const PRIVILEGED_ADMIN_EMAILS = new Set([
+  "veroce.tech@gmail.com",
+  "archon.eng@gmail.com",
+])
 
 export const isPrivilegedAdminEmail = (email: string) =>
   PRIVILEGED_ADMIN_EMAILS.has(email)

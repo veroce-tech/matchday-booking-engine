@@ -47,7 +47,7 @@ export default function SignUp() {
               Create your account
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              Select the account that best suits your experience.
+              Choose an account type to continue.
             </p>
           </div>
 
@@ -65,7 +65,7 @@ export default function SignUp() {
                     Guest account
                   </span>
                   <span className="mt-1 block text-sm text-muted">
-                    Explore matches and plan your next matchday
+                    Browse fixtures and reserve seats
                   </span>
                 </span>
               </span>
@@ -84,10 +84,10 @@ export default function SignUp() {
                 </span>
                 <span>
                   <span className="block text-base font-semibold text-beige">
-                    Stadium administration
+                    Fixture administration
                   </span>
                   <span className="mt-1 block text-sm text-muted">
-                    Manage stadium and match details
+                    Manage fixtures and venue details
                   </span>
                 </span>
               </span>

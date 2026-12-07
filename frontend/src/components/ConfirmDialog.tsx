@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 
 interface ConfirmDialogProps {
@@ -22,14 +22,61 @@ export default function ConfirmDialog({
   confirming = false,
   confirmDisabled = false,
 }: ConfirmDialogProps) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const cancelButtonRef = useRef<HTMLButtonElement>(null)
+  const onCancelRef = useRef(onCancel)
+  const confirmingRef = useRef(confirming)
+
+  useEffect(() => {
+    onCancelRef.current = onCancel
+    confirmingRef.current = confirming
+  }, [confirming, onCancel])
+
   useEffect(() => {
     if (!isOpen) return
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null
     const originalOverflow = document.body.style.overflow
     document.body.style.overflow = "hidden"
+    cancelButtonRef.current?.focus()
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !confirming) {
-        onCancel()
+      if (event.key === "Escape" && !confirmingRef.current) {
+        onCancelRef.current()
+        return
+      }
+
+      if (event.key !== "Tab") return
+
+      const dialog = dialogRef.current
+      if (!dialog) return
+      const focusableElements = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      )
+      const firstElement = focusableElements[0]
+      const lastElement = focusableElements[focusableElements.length - 1]
+
+      if (!firstElement || !lastElement) {
+        event.preventDefault()
+        dialog.focus()
+      } else if (
+        event.shiftKey &&
+        (document.activeElement === firstElement ||
+          !dialog.contains(document.activeElement))
+      ) {
+        event.preventDefault()
+        lastElement.focus()
+      } else if (
+        !event.shiftKey &&
+        (document.activeElement === lastElement ||
+          !dialog.contains(document.activeElement))
+      ) {
+        event.preventDefault()
+        firstElement.focus()
       }
     }
 
@@ -37,8 +84,9 @@ export default function ConfirmDialog({
     return () => {
       document.body.style.overflow = originalOverflow
       document.removeEventListener("keydown", handleKeyDown)
+      if (previouslyFocused?.isConnected) previouslyFocused.focus()
     }
-  }, [confirming, isOpen, onCancel])
+  }, [isOpen])
 
   if (!isOpen) {
     return null
@@ -54,16 +102,21 @@ export default function ConfirmDialog({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={typeof prompt === "string" ? prompt : "Confirmation"}
+        aria-labelledby="confirmation-prompt"
+        ref={dialogRef}
+        tabIndex={-1}
         className="relative z-50 w-full max-w-md rounded-2xl border border-border-strong bg-surface p-6 shadow-2xl"
       >
-        <p className="text-sm leading-7 text-beige">{prompt}</p>
+        <p id="confirmation-prompt" className="text-sm leading-7 text-beige">
+          {prompt}
+        </p>
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button
             type="button"
+            ref={cancelButtonRef}
             onClick={onCancel}
             disabled={confirming}
-            className="inline-flex items-center justify-center rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="luxury-button luxury-button-secondary px-5 py-2.5 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {cancelLabel}
           </button>

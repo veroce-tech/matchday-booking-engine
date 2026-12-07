@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from "react"
 import { NavLink, useNavigate } from "react-router-dom"
 import { useAuth } from "../context/AuthContext"
 import validateUserCredentials from "../context/validateUserCredentials"
+import { parseAuthResponse } from "../utils/authResponse"
 
 export default function UserLogIn() {
   const [email, setEmail] = useState("")
@@ -30,14 +31,14 @@ export default function UserLogIn() {
         body: JSON.stringify({ email, password, role }),
       })
 
-      const data = await res.json()
+      const data = parseAuthResponse(await res.json())
 
       if (!res.ok) {
         if (data.errors) {
           setErrors(data.errors)
         } else {
           setServerError(
-            data.message ||
+            data.message ??
               "We could not verify those sign-in details. Please check your information and try again.",
           )
         }
@@ -46,15 +47,15 @@ export default function UserLogIn() {
 
       if (res.status === 202) {
         setServerNotice(
-          data.message ||
+          data.message ??
             "Your request has been received and is under review.",
         )
         return
       }
 
-      if (!data.user) {
+      if (data.user === undefined) {
         setServerError(
-          data.message ||
+          data.message ??
             "We could not confirm your sign-in details. Please try again.",
         )
         return
@@ -91,10 +92,10 @@ export default function UserLogIn() {
               Guest account
             </span>
             <h1 className="mt-6 max-w-md font-display text-4xl font-semibold leading-tight tracking-normal text-beige sm:text-5xl">
-              Welcome back. Your next matchday awaits.
+              Welcome back.
             </h1>
             <p className="mt-5 max-w-sm text-base leading-relaxed text-muted">
-              Sign in to explore upcoming matches and plan your next matchday.
+              Sign in to review upcoming matches and manage your reservations.
             </p>
           </div>
         </div>
@@ -171,7 +172,7 @@ export default function UserLogIn() {
             <button
               type="submit"
               disabled={submitting}
-              className="luxury-button luxury-button-primary w-full rounded-xl px-5 py-3.5 transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beige active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
+              className="luxury-button luxury-button-primary w-full rounded-xl px-5 py-3.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beige disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? "Signing in..." : "Sign in"}
             </button>

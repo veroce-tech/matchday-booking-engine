@@ -357,7 +357,7 @@ export default function ManageFixtures() {
               className="luxury-button luxury-button-primary px-5 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting
-                ?                 "Saving match..."
+                ? "Saving match..."
                 : editingId
                   ? "Save changes"
                   : "Add match"}

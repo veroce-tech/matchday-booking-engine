@@ -83,7 +83,7 @@ export default function PasswordReset() {
           Account security
         </p>
         <h1 className="mt-4 font-display text-3xl font-semibold text-beige sm:text-4xl">
-          {token ? "          Create a new password." : "Restore account access."}
+          {token ? "Create a new password." : "Restore account access."}
         </h1>
         <p className="mt-3 text-sm leading-6 text-text-muted">
           {token

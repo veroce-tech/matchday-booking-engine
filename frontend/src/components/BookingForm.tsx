@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type SubmitEvent } from "react"
+import { useEffect, useState, type SubmitEvent } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { useAuth, type Fixture } from "../context/AuthContext"
 import useCurrentTime from "../hooks/useCurrentTime"
@@ -9,10 +9,23 @@ import {
 import SeatingPlan from "./ui/SeatingPlan"
 
 const categories = [
-  { label: "Pitch-side", priceCents: 2500 },
-  { label: "Lower tier", priceCents: 2000 },
-  { label: "Upper tier", priceCents: 1500 },
-]
+  { id: "pitch-side", label: "Pitch-side", priceCents: 10 },
+  { id: "lower-tier", label: "Lower tier", priceCents: 8 },
+  { id: "upper-tier", label: "Upper tier", priceCents: 5 },
+] as const
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+const parseOccupiedSeats = (value: unknown): string[] | null => {
+  if (!isRecord(value) || !Array.isArray(value.occupiedSeats)) return null
+
+  return value.occupiedSeats.every(
+    (seat) => typeof seat === "string" && /^[A-E][1-8]$/.test(seat),
+  )
+    ? value.occupiedSeats
+    : null
+}
 
 const formatPrice = (cents: number) =>
   (cents / 100).toLocaleString("en-US", {
@@ -39,37 +52,58 @@ const getFixtureLabel = (fixture: Fixture) =>
 export default function BookingForm() {
   const { fixtures, loadingFixtures } = useAuth()
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const now = useCurrentTime()
-  const [selectedFixtureKey, setSelectedFixtureKey] = useState(
-    () => searchParams.get("fixture") ?? "",
+  const selectedFixtureKey = searchParams.get("fixture") ?? ""
+  const [category, setCategory] = useState<(typeof categories)[number]["id"]>(
+    categories[0].id,
   )
-  const [category, setCategory] = useState(categories[0].label)
-  const [selectedSeats, setSelectedSeats] = useState<string[]>([])
-  const [reviewMessage, setReviewMessage] = useState("")
+  const [seatSelection, setSeatSelection] = useState<{
+    fixtureKey: string
+    seats: string[]
+  }>({ fixtureKey: selectedFixtureKey, seats: [] })
+  const selectedSeats =
+    seatSelection.fixtureKey === selectedFixtureKey
+      ? seatSelection.seats
+      : []
+  const [reviewState, setReviewState] = useState<{
+    fixtureKey: string
+    message: string
+  } | null>(null)
+  const reviewMessage =
+    reviewState?.fixtureKey === selectedFixtureKey ? reviewState.message : ""
+  const setReviewMessage = (message: string) =>
+    setReviewState(
+      message ? { fixtureKey: selectedFixtureKey, message } : null,
+    )
   const [seatAvailability, setSeatAvailability] = useState<{
     fixtureId: string
+    fixtureKey: string
     occupiedSeats: string[]
   } | null>(null)
-  const [seatError, setSeatError] = useState("")
+  const [seatErrorState, setSeatErrorState] = useState<{
+    fixtureKey: string
+    message: string
+  } | null>(null)
+  const seatError =
+    seatErrorState?.fixtureKey === selectedFixtureKey
+      ? seatErrorState.message
+      : ""
+  const setSeatError = (message: string) =>
+    setSeatErrorState(
+      message ? { fixtureKey: selectedFixtureKey, message } : null,
+    )
   const [submitting, setSubmitting] = useState(false)
-  const fixtureOptions = useMemo(
-    () =>
-      (fixtures ?? []).map((fixture, index) => ({
-        key: getFixtureKey(fixture, index),
-        label: getFixtureLabel(fixture),
-        fixture,
-      })),
-    [fixtures],
+  const fixtureOptions = (fixtures ?? []).map((fixture, index) => ({
+    key: getFixtureKey(fixture, index),
+    label: getFixtureLabel(fixture),
+    fixture,
+  }))
+  const selectedFixtureKeyValue = fixtureOptions.some(
+    (option) => option.key === selectedFixtureKey,
   )
-
-  const selectedFixtureKeyValue = useMemo(() => {
-    if (fixtureOptions.length === 0) return ""
-    if (fixtureOptions.some((option) => option.key === selectedFixtureKey)) {
-      return selectedFixtureKey
-    }
-    return fixtureOptions[0].key
-  }, [fixtureOptions, selectedFixtureKey])
+    ? selectedFixtureKey
+    : (fixtureOptions[0]?.key ?? "")
 
   const selectedFixtureOption = fixtureOptions.find(
     (option) => option.key === selectedFixtureKeyValue,
@@ -80,11 +114,14 @@ export default function BookingForm() {
     : "unavailable"
   const canBookSelectedFixture = fixtureTimingStatus === "available"
   const quantity = canBookSelectedFixture ? selectedSeats.length : 0
-  const ticketPriceCents =
-    categories.find((item) => item.label === category)?.priceCents ?? 0
+  const selectedCategory =
+    categories.find((item) => item.id === category) ?? categories[0]
+  const ticketPriceCents = selectedCategory.priceCents
   const totalCents = ticketPriceCents * quantity
   const availabilityIsCurrent =
-    !!selectedFixtureId && seatAvailability?.fixtureId === selectedFixtureId
+    !!selectedFixtureId &&
+    seatAvailability?.fixtureId === selectedFixtureId &&
+    seatAvailability.fixtureKey === selectedFixtureKey
   const occupiedSeats = availabilityIsCurrent
     ? seatAvailability.occupiedSeats
     : []
@@ -102,31 +139,34 @@ export default function BookingForm() {
     })
       .then(async (response) => {
         const data: unknown = await response.json()
-        if (
-          response.ok &&
-          typeof data === "object" &&
-          data !== null &&
-          Array.isArray((data as Record<string, unknown>).occupiedSeats)
-        ) {
-          setSeatAvailability({
-            fixtureId,
-            occupiedSeats: (
-              (data as Record<string, unknown>).occupiedSeats as unknown[]
-            ).filter((seat): seat is string => typeof seat === "string"),
+        const occupiedSeats = parseOccupiedSeats(data)
+        if (!response.ok || occupiedSeats === null) {
+          setSeatErrorState({
+            fixtureKey: selectedFixtureKey,
+            message: "We could not load seat availability.",
           })
-        } else {
-          setSeatError("We could not load seat availability.")
+          return
         }
+
+        setSeatErrorState(null)
+        setSeatAvailability({
+          fixtureId,
+          fixtureKey: selectedFixtureKey,
+          occupiedSeats,
+        })
       })
       .catch((error) => {
         if (!controller.signal.aborted) {
           console.error("Seat availability request failed:", error)
-          setSeatError("We could not refresh seat availability.")
+          setSeatErrorState({
+            fixtureKey: selectedFixtureKey,
+            message: "We could not refresh seat availability.",
+          })
         }
       })
 
     return () => controller.abort()
-  }, [selectedFixtureId, canBookSelectedFixture])
+  }, [canBookSelectedFixture, selectedFixtureId, selectedFixtureKey])
 
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -162,18 +202,15 @@ export default function BookingForm() {
         credentials: "include",
         body: JSON.stringify({
           fixtureId: selectedFixtureOption.fixture._id,
-          category: category.toLowerCase().replace(" ", "-"),
+          category,
           seats: selectedSeats,
         }),
       })
       const data: unknown = await response.json()
       if (!response.ok) {
-        const record =
-          typeof data === "object" && data !== null
-            ? (data as Record<string, unknown>)
-            : null
+        const record = isRecord(data) ? data : null
         setReviewMessage(
-          typeof record?.message === "string"
+          typeof record?.message === "string" && record.message.trim()
             ? record.message
             : "We could not complete your reservation. Please try again shortly.",
         )
@@ -193,13 +230,19 @@ export default function BookingForm() {
   }
 
   const toggleSeat = (seat: string) => {
-    setSelectedSeats((current) =>
-      current.includes(seat)
-        ? current.filter((selectedSeat) => selectedSeat !== seat)
-        : current.length < 6
-          ? [...current, seat]
-          : current,
-    )
+    setSeatSelection((current) => {
+      const currentSeats =
+        current.fixtureKey === selectedFixtureKey ? current.seats : []
+
+      return {
+        fixtureKey: selectedFixtureKey,
+        seats: currentSeats.includes(seat)
+          ? currentSeats.filter((selectedSeat) => selectedSeat !== seat)
+          : currentSeats.length < 6
+            ? [...currentSeats, seat]
+            : currentSeats,
+      }
+    })
     setReviewMessage("")
   }
 
@@ -214,8 +257,8 @@ export default function BookingForm() {
             Choose your view of the game.
           </h1>
           <p className="mt-4 max-w-xl text-base leading-7 text-text-muted">
-            Select a match, seating tier, and seats to review a clear price
-            estimate before you decide.
+            Select a fixture, seating tier, and seats to review the full price
+            before confirming your reservation.
           </p>
 
           <form
@@ -233,8 +276,14 @@ export default function BookingForm() {
                 id="fixture"
                 value={selectedFixtureKeyValue}
                 onChange={(event) => {
-                  setSelectedFixtureKey(event.target.value)
-                  setSelectedSeats([])
+                  setSearchParams(
+                    { fixture: event.target.value },
+                    { replace: true },
+                  )
+                  setSeatSelection({
+                    fixtureKey: event.target.value,
+                    seats: [],
+                  })
                   setSeatError("")
                   setReviewMessage("")
                 }}
@@ -284,10 +333,10 @@ export default function BookingForm() {
                           <input
                             type="radio"
                             name="category"
-                            value={item.label}
-                            checked={category === item.label}
+                            value={item.id}
+                              checked={category === item.id}
                             onChange={() => {
-                              setCategory(item.label)
+                              setCategory(item.id)
                               setReviewMessage("")
                             }}
                             className="accent-champagne"
@@ -356,7 +405,8 @@ export default function BookingForm() {
               : "Select a match"}
           </h2>
           <p className="mt-2 text-sm text-text-muted">
-            {category} · {quantity} {quantity === 1 ? "seat" : "seats"}
+            {selectedCategory.label} · {quantity}{" "}
+            {quantity === 1 ? "seat" : "seats"}
           </p>
           <p className="mt-3 text-xs leading-5 text-text-muted">
             {selectedFixtureOption

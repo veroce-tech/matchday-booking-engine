@@ -420,22 +420,16 @@ button:not(:disabled):active,
 
 .luxury-card-interactive {
   transition:
-    transform var(--motion-standard) var(--motion-smooth),
     border-color var(--motion-standard) var(--motion-smooth),
-    background-color var(--motion-standard) var(--motion-smooth),
-    box-shadow var(--motion-standard) var(--motion-smooth);
+    background-color var(--motion-standard) var(--motion-smooth);
 }
 
 .luxury-card-interactive:hover {
-  transform: translateY(-3px);
   border-color: var(--color-border-strong);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--color-beige) 7%, transparent),
-    0 24px 56px color-mix(in srgb, var(--color-champagne) 12%, transparent);
 }
 
 .luxury-card-interactive:active {
-  transform: translateY(-1px) scale(0.995);
+  transform: scale(0.995);
 }
 
 .luxury-button {
@@ -503,10 +497,7 @@ button:not(:disabled):active,
 }
 
 .luxury-button-primary:hover {
-  transform: translateY(-2px);
   background-color: var(--color-beige);
-  box-shadow: 0 10px 28px
-    color-mix(in srgb, var(--color-champagne) 20%, transparent);
 }
 
 .luxury-button:disabled {
@@ -553,10 +544,6 @@ button:not(:disabled):active,
     background-color var(--motion-standard) var(--motion-smooth),
     border-color var(--motion-standard) var(--motion-smooth),
     box-shadow var(--motion-standard) var(--motion-smooth);
-}
-
-.seat-control:not(:disabled):hover {
-  transform: scale(1.12);
 }
 
 .seat-control[aria-pressed="true"] {
@@ -606,8 +593,6 @@ button:not(:disabled):active,
 
 .lux-auth section button[type="submit"]:hover {
   background-color: var(--color-beige);
-  box-shadow: 0 10px 28px
-    color-mix(in srgb, var(--color-champagne) 20%, transparent);
 }
 
 .lux-auth section [role="alert"] {
@@ -645,7 +630,7 @@ button:not(:disabled):active,
   .luxury-card-interactive:active,
   .luxury-button-primary:hover,
   .luxury-button:active,
-  .seat-control:not(:disabled):hover,
+  .seat-control[aria-pressed="true"],
   .luxury-brand-mark:hover {
     transform: none;
   }

@@ -1,15 +1,10 @@
 import type { Request, Response } from "express"
 import { Types } from "mongoose"
 import { z } from "zod"
-import { Booking, type BookingCategory } from "../models/Booking.js"
-import { Fixture } from "../models/Fixtures.js"
+import { Booking } from "../models/Booking.js"
+import { Fixture, type IFixture } from "../models/Fixtures.js"
+import { CATEGORY_PRICES } from "../utils/bookingPricing.js"
 import { getFixtureTimingStatus } from "../utils/fixtureTiming.js"
-
-const CATEGORY_PRICES: Record<BookingCategory, number> = {
-  "pitch-side": 2500,
-  "lower-tier": 2000,
-  "upper-tier": 1500,
-}
 
 const bookingSchema = z.object({
   fixtureId: z.string().refine((value) => Types.ObjectId.isValid(value), {
@@ -24,6 +19,84 @@ const bookingSchema = z.object({
       message: "Select each seat only once.",
     }),
 })
+
+const bookingHistoryQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+})
+
+const BOOKING_HISTORY_PAGE_SIZE = 20
+type FixtureHistoryDetails = Pick<
+  IFixture,
+  "competition" | "home" | "away" | "date" | "time" | "venue"
+>
+
+export const getBookingHistory = async (req: Request, res: Response) => {
+  if (!req.auth?.userId) {
+    return res
+      .status(401)
+      .json({ message: "Please sign in to view your reservation history." })
+  }
+
+  const result = bookingHistoryQuerySchema.safeParse(req.query)
+  if (!result.success) {
+    return res.status(400).json({
+      message: "The requested history page is invalid.",
+      errors: z.flattenError(result.error).fieldErrors,
+    })
+  }
+
+  try {
+    const totalReservations = await Booking.countDocuments({
+      user: req.auth.userId,
+    })
+    const totalPages = Math.ceil(
+      totalReservations / BOOKING_HISTORY_PAGE_SIZE,
+    )
+    const page = Math.min(result.data.page, Math.max(totalPages, 1))
+    const bookings = await Booking.find({ user: req.auth.userId })
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * BOOKING_HISTORY_PAGE_SIZE)
+      .limit(BOOKING_HISTORY_PAGE_SIZE)
+      .populate<{ fixture: FixtureHistoryDetails | null }>(
+        "fixture",
+        "competition home away date time venue",
+      )
+
+    return res.status(200).json({
+      reservations: bookings.map((booking) => {
+        const fixture = booking.fixtureSnapshot ?? booking.fixture
+        return {
+          _id: booking._id.toString(),
+          category: booking.category,
+          seats: booking.seats,
+          unitPriceCents: booking.unitPriceCents,
+          totalCents: booking.totalCents,
+          status: booking.status,
+          createdAt: booking.createdAt.toISOString(),
+          fixture: fixture
+            ? {
+                competition: fixture.competition,
+                home: fixture.home,
+                away: fixture.away,
+                date: fixture.date.toISOString(),
+                time: fixture.time,
+                venue: fixture.venue,
+              }
+            : null,
+        }
+      }),
+      page,
+      totalPages,
+      totalReservations,
+    })
+  } catch (error) {
+    console.error("Reservation history retrieval failed:", error)
+    return res.status(500).json({
+      message:
+        "We could not load your reservation history. Please try again shortly.",
+    })
+  }
+}
 
 export const getFixtureSeats = async (req: Request, res: Response) => {
   const fixtureId = req.params.fixtureId
@@ -103,6 +176,14 @@ export const createBooking = async (req: Request, res: Response) => {
       const booking = await Booking.create({
         user: req.auth.userId,
         fixture: fixtureId,
+        fixtureSnapshot: {
+          competition: fixture.competition,
+          home: fixture.home,
+          away: fixture.away,
+          date: fixture.date,
+          time: fixture.time,
+          venue: fixture.venue,
+        },
         category,
         seats,
         unitPriceCents,

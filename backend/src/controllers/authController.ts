@@ -58,6 +58,23 @@ const passwordResetSchema = z.object({
     }),
 })
 
+const passwordChangeSchema = z.strictObject({
+  currentPassword: z
+    .string()
+    .min(1, { message: "Enter your current password." })
+    .max(128, {
+      message: "Your password must be no more than 128 characters long.",
+    }),
+  newPassword: z
+    .string()
+    .min(8, {
+      message: "Your new password must be at least eight characters long.",
+    })
+    .max(128, {
+      message: "Your password must be no more than 128 characters long.",
+    }),
+})
+
 const profileUpdateSchema = z.strictObject({
   username: z
     .string()
@@ -140,7 +157,7 @@ const approvalPage = (
           <div style="display:flex;align-items:center;gap:12px;">
             <div style="width:36px;height:36px;border:1px solid rgba(214,193,155,0.45);border-radius:10px;color:#d6c19b;font:700 17px/36px Manrope, Inter, sans-serif;text-align:center;">M</div>
             <div>
-              <p style="margin:0;color:#f2ebdd;font:700 12px/1.2 Manrope, Inter, sans-serif;letter-spacing:0.08em;">THE MATCHDAY</p>
+              <p style="margin:0;color:#f2ebdd;font:700 12px/1.2 Manrope, Inter, sans-serif;letter-spacing:0.08em;">VELOCE PITCH</p>
               <p style="margin:4px 0 0;color:#a79b89;font:600 9px/1.2 Inter, sans-serif;letter-spacing:0.16em;text-transform:uppercase;">Guest services</p>
             </div>
           </div>
@@ -224,7 +241,7 @@ export const signUp = async (req: Request, res: Response) => {
         console.error("Admin approval email could not be sent:", error)
         return res.status(202).json({
           message:
-            "Your administrator access request is awaiting review. We could not deliver the review email. Please try again later to request a new message.",
+            "Your administrator access request is awaiting review, but we could not send the review email. Please try again later to request another email.",
         })
       }
 
@@ -252,7 +269,7 @@ export const signUp = async (req: Request, res: Response) => {
           "An account with this email address already exists. Please sign in to continue.",
       })
     }
-    console.error("SignUp Error:", error)
+    console.error("Account registration failed:", error)
     return res.status(500).json({
       message:
         "We could not complete your account request. Please try again shortly.",
@@ -321,7 +338,7 @@ export const logIn = async (req: Request, res: Response) => {
           await user.save()
           return res.status(202).json({
             message:
-              "Your administrator access request remains under review. We could not deliver the review email. Please try again later to request a new message.",
+              "Your administrator access request remains under review, but we could not send the review email. Please try again later to request another email.",
           })
         }
 
@@ -343,7 +360,7 @@ export const logIn = async (req: Request, res: Response) => {
     )
     return res.status(200).json({ user: publicUser(user) })
   } catch (error) {
-    console.error("LogIn Error:", error)
+    console.error("Sign-in failed:", error)
     return res.status(500).json({
       message:
         "We could not complete your sign-in. Please try again shortly.",
@@ -476,6 +493,74 @@ export const completePasswordReset = async (req: Request, res: Response) => {
     return res.status(500).json({
       message:
         "We could not update your password. Request a new reset link and try again.",
+    })
+  }
+}
+
+export const changePassword = async (req: Request, res: Response) => {
+  const auth = req.auth
+  if (!auth?.userId) {
+    return res
+      .status(401)
+      .json({ message: "Please sign in to update your password." })
+  }
+
+  const result = passwordChangeSchema.safeParse(req.body)
+  if (!result.success) {
+    return res.status(400).json({ errors: getAuthValidationErrors(result.error) })
+  }
+
+  try {
+    const user = await User.findById(auth.userId).select("+passwordHash")
+    if (!user) {
+      return res
+        .status(401)
+        .json({ message: "Please sign in to update your password." })
+    }
+
+    const currentPasswordMatches = await verifyPassword(
+      result.data.currentPassword,
+      user.passwordHash,
+    )
+    if (!currentPasswordMatches) {
+      return res
+        .status(400)
+        .json({ message: "Your current password is incorrect." })
+    }
+
+    const passwordHash = await hashPassword(result.data.newPassword)
+    const updatedUser = await User.findOneAndUpdate(
+      {
+        _id: user._id,
+        authVersion: user.authVersion ?? 0,
+      },
+      {
+        $set: { passwordHash },
+        $inc: { authVersion: 1 },
+      },
+      { new: true, runValidators: true },
+    )
+
+    if (!updatedUser) {
+      return res.status(409).json({
+        message:
+          "Your account changed while the password was being updated. Please sign in again.",
+      })
+    }
+
+    setAuthCookie(
+      res,
+      createAuthToken(
+        updatedUser._id.toString(),
+        updatedUser.role,
+        updatedUser.authVersion ?? 0,
+      ),
+    )
+    return res.status(200).json({ message: "Your password has been updated." })
+  } catch (error) {
+    console.error("Password update failed:", error)
+    return res.status(500).json({
+      message: "We could not update your password. Please try again shortly.",
     })
   }
 }

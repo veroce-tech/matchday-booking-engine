@@ -44,10 +44,7 @@ export const sendAdminApprovalEmail = async (
 
   const safeUserEmail = escapeHtml(userEmail)
 
-  const baseUrl = (process.env.BACKEND_URL || "http://localhost:5000").replace(
-    /\/+$/,
-    "",
-  )
+  const baseUrl = getRequiredEnv("BACKEND_URL").replace(/\/+$/, "")
   const encodedToken = encodeURIComponent(approvalToken)
   const verifyUrl = `${baseUrl}/api/auth/verify-admin/${encodedToken}?action=approve`
   const rejectUrl = `${baseUrl}/api/auth/verify-admin/${encodedToken}?action=reject`
@@ -86,7 +83,7 @@ export const sendAdminApprovalEmail = async (
                         <div style="width: 36px; height: 36px; border: 1px solid rgba(214,193,155,0.45); border-radius: 10px; color: #d6c19b; font-family: Manrope, Inter, sans-serif; font-size: 17px; font-weight: 700; line-height: 36px; text-align: center;">M</div>
                       </td>
                       <td valign="middle" style="padding-left: 12px;">
-                        <p style="margin: 0; color: #f2ebdd; font-family: Manrope, Inter, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.08em;">THE MATCHDAY</p>
+                        <p style="margin: 0; color: #f2ebdd; font-family: Manrope, Inter, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.08em;">VELOCE PITCH</p>
                         <p style="margin: 4px 0 0; color: #a79b89; font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase;">Guest services</p>
                       </td>
                       <td align="right" valign="middle" style="color: #d6c19b; font-size: 9px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;">Administrator review</td>
@@ -96,7 +93,7 @@ export const sendAdminApprovalEmail = async (
                   <p style="margin: 34px 0 12px; color: #d6c19b; font-size: 10px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase;">Account services</p>
                   <h1 style="margin: 0; color: #f2ebdd; font-family: Manrope, Inter, sans-serif; font-size: 32px; font-weight: 600; line-height: 1.18; letter-spacing: -0.02em;">Administrator access request</h1>
                   <p style="margin: 18px 0 26px; color: #c9c0b1; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 15px; line-height: 1.75;">
-                    An administrator access request is ready for your review. Please review the applicant details below before approving or declining access.
+                    A request for administrator access is ready for your review. Please review the applicant's details below before approving or declining access.
                   </p>
 
                   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #11100e; border: 1px solid rgba(242,235,221,0.12); border-radius: 14px;">
@@ -127,7 +124,7 @@ export const sendAdminApprovalEmail = async (
               </tr>
               <tr>
                 <td style="padding: 18px 42px; border-top: 1px solid rgba(242,235,221,0.1); color: #8f8576; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 10px; line-height: 1.7;">
-                  This confidential notice was sent automatically by Matchday Booking Engine. If you do not recognize this request, please decline it.
+                  This confidential notice was sent automatically by Matchday Booking Engine. If you did not initiate this request, please decline it.
                 </td>
               </tr>
             </table>
