@@ -1,4 +1,5 @@
-import { useEffect, useState, type SubmitEvent } from "react"
+import { useEffect, useRef, useState, type SubmitEvent } from "react"
+import { io, type Socket } from "socket.io-client"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { useAuth, type Fixture } from "../context/AuthContext"
 import useCurrentTime from "../hooks/useCurrentTime"
@@ -7,6 +8,30 @@ import {
   getFixtureTimingStatus,
 } from "../utils/fixtureTiming"
 import SeatingPlan from "./ui/SeatingPlan"
+
+interface SeatSocketServerEvents {
+  "seat:locked": (payload: { seatId: string; lockedBy: string }) => void
+  "seat:unlocked": (payload: { seatId: string }) => void
+  "seat:booked": (payload: { seatIds: string[] }) => void
+}
+
+interface SeatSocketClientEvents {
+  "join:match": (
+    payload: { matchId: string },
+    acknowledge: (result: {
+      ok: boolean
+      lockedSeats?: Array<{ seatId: string; lockedBy: string }>
+      message?: string
+    }) => void,
+  ) => void
+  "seat:lock": (
+    payload: { matchId: string; seatId: string },
+    acknowledge: (result: { ok: boolean; message?: string }) => void,
+  ) => void
+  "seat:unlock": (payload: { matchId: string; seatId: string }) => void
+}
+
+type SeatSocket = Socket<SeatSocketServerEvents, SeatSocketClientEvents>
 
 const categories = [
   { id: "pitch-side", label: "Pitch-side", priceCents: 10 },
@@ -50,7 +75,7 @@ const getFixtureLabel = (fixture: Fixture) =>
   `${fixture.home} vs ${fixture.away} · ${fixture.competition}`
 
 export default function BookingForm() {
-  const { fixtures, loadingFixtures } = useAuth()
+  const { fixtures, loadingFixtures, user } = useAuth()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const now = useCurrentTime()
@@ -80,6 +105,25 @@ export default function BookingForm() {
     fixtureId: string
     fixtureKey: string
     occupiedSeats: string[]
+  } | null>(null)
+  const [seatLockState, setSeatLockState] = useState<{
+    fixtureId: string
+    owners: Record<string, string>
+  }>({ fixtureId: "", owners: {} })
+  const [pendingSeatState, setPendingSeatState] = useState<{
+    fixtureId: string
+    seats: string[]
+  }>({ fixtureId: "", seats: [] })
+  const [socketState, setSocketState] = useState<{
+    fixtureId: string
+    canBook: boolean
+    connected: boolean
+  }>({ fixtureId: "", canBook: false, connected: false })
+  const socketRef = useRef<SeatSocket | null>(null)
+  const selectedSeatsRef = useRef(selectedSeats)
+  const idempotencyRequest = useRef<{
+    fingerprint: string
+    key: string
   } | null>(null)
   const [seatErrorState, setSeatErrorState] = useState<{
     fixtureKey: string
@@ -113,6 +157,10 @@ export default function BookingForm() {
     ? getFixtureTimingStatus(selectedFixtureOption.fixture, now)
     : "unavailable"
   const canBookSelectedFixture = fixtureTimingStatus === "available"
+  const socketConnected =
+    socketState.fixtureId === selectedFixtureId &&
+    socketState.canBook === canBookSelectedFixture &&
+    socketState.connected
   const quantity = canBookSelectedFixture ? selectedSeats.length : 0
   const selectedCategory =
     categories.find((item) => item.id === category) ?? categories[0]
@@ -125,22 +173,44 @@ export default function BookingForm() {
   const occupiedSeats = availabilityIsCurrent
     ? seatAvailability.occupiedSeats
     : []
+  const seatLockOwners =
+    seatLockState.fixtureId === selectedFixtureId ? seatLockState.owners : {}
+  const pendingSeats =
+    pendingSeatState.fixtureId === selectedFixtureId
+      ? pendingSeatState.seats
+      : []
+  const lockedSeats = Object.entries(seatLockOwners)
+    .filter(([, lockedBy]) => lockedBy !== user?._id)
+    .map(([seatId]) => seatId)
+
+  useEffect(() => {
+    selectedSeatsRef.current =
+      seatSelection.fixtureKey === selectedFixtureKey ? seatSelection.seats : []
+  }, [seatSelection, selectedFixtureKey])
 
   useEffect(() => {
     const fixtureId = selectedFixtureId
-    if (!fixtureId || !canBookSelectedFixture) {
-      return
-    }
+    if (!fixtureId || !canBookSelectedFixture) return
 
     const controller = new AbortController()
-    fetch(`/api/auth/fixture/${encodeURIComponent(fixtureId)}/seats`, {
-      credentials: "include",
-      signal: controller.signal,
+    const bookedDuringSnapshot = new Set<string>()
+    const socket: SeatSocket = io({
+      withCredentials: true,
     })
-      .then(async (response) => {
+    socketRef.current = socket
+
+    const loadOccupiedSeats = async () => {
+      try {
+        const response = await fetch(
+          `/api/auth/fixture/${encodeURIComponent(fixtureId)}/seats`,
+          {
+            credentials: "include",
+            signal: controller.signal,
+          },
+        )
         const data: unknown = await response.json()
-        const occupiedSeats = parseOccupiedSeats(data)
-        if (!response.ok || occupiedSeats === null) {
+        const occupied = parseOccupiedSeats(data)
+        if (!response.ok || occupied === null) {
           setSeatErrorState({
             fixtureKey: selectedFixtureKey,
             message: "We could not load seat availability.",
@@ -152,10 +222,11 @@ export default function BookingForm() {
         setSeatAvailability({
           fixtureId,
           fixtureKey: selectedFixtureKey,
-          occupiedSeats,
+          occupiedSeats: Array.from(
+            new Set([...occupied, ...bookedDuringSnapshot]),
+          ),
         })
-      })
-      .catch((error) => {
+      } catch (error) {
         if (!controller.signal.aborted) {
           console.error("Seat availability request failed:", error)
           setSeatErrorState({
@@ -163,9 +234,147 @@ export default function BookingForm() {
             message: "We could not refresh seat availability.",
           })
         }
-      })
+      }
+    }
 
-    return () => controller.abort()
+    const lockSelectedSeat = (seatId: string) => {
+      socket.emit("seat:lock", { matchId: fixtureId, seatId }, (result) => {
+        if (!result.ok) {
+          setSeatSelection((current) => ({
+            ...current,
+            seats:
+              current.fixtureKey === selectedFixtureKey
+                ? current.seats.filter(
+                    (selectedSeat) => selectedSeat !== seatId,
+                  )
+                : current.seats,
+          }))
+          setReviewState({
+            fixtureKey: selectedFixtureKey,
+            message:
+              result.message ??
+              "A selected seat is no longer available. Please choose another.",
+          })
+        }
+      })
+    }
+
+    socket.on("connect", () => {
+      socket.emit("join:match", { matchId: fixtureId }, (result) => {
+        if (!result.ok) {
+          setSocketState({
+            fixtureId,
+            canBook: true,
+            connected: false,
+          })
+          setSeatErrorState({
+            fixtureKey: selectedFixtureKey,
+            message:
+              result.message ?? "We could not join live seat availability.",
+          })
+          return
+        }
+
+        setSocketState({
+          fixtureId,
+          canBook: true,
+          connected: true,
+        })
+        setSeatErrorState(null)
+        const owners = Object.fromEntries(
+          (result.lockedSeats ?? [])
+            .filter(
+              ({ seatId, lockedBy }) =>
+                /^[A-E][1-8]$/.test(seatId) &&
+                typeof lockedBy === "string" &&
+                lockedBy.length > 0,
+            )
+            .map(({ seatId, lockedBy }) => [seatId, lockedBy]),
+        )
+        setSeatLockState({ fixtureId, owners })
+        void loadOccupiedSeats()
+        for (const seatId of selectedSeatsRef.current) {
+          lockSelectedSeat(seatId)
+        }
+      })
+    })
+    socket.on("disconnect", () => {
+      setSocketState({
+        fixtureId,
+        canBook: true,
+        connected: false,
+      })
+    })
+    socket.on("connect_error", (error) => {
+      setSocketState({
+        fixtureId,
+        canBook: true,
+        connected: false,
+      })
+      console.error("Live seat connection failed:", error)
+      setSeatErrorState({
+        fixtureKey: selectedFixtureKey,
+        message:
+          "Live seat availability is unavailable. Reconnect before selecting seats.",
+      })
+    })
+    socket.on("seat:locked", ({ seatId, lockedBy }) => {
+      setSeatLockState((current) => ({
+        fixtureId,
+        owners: {
+          ...(current.fixtureId === fixtureId ? current.owners : {}),
+          [seatId]: lockedBy,
+        },
+      }))
+    })
+    socket.on("seat:unlocked", ({ seatId }) => {
+      setSeatLockState((current) => {
+        if (current.fixtureId !== fixtureId) return current
+        const next = { ...current.owners }
+        delete next[seatId]
+        return { fixtureId, owners: next }
+      })
+    })
+    socket.on("seat:booked", ({ seatIds }) => {
+      for (const seatId of seatIds) bookedDuringSnapshot.add(seatId)
+      setSeatAvailability((current) =>
+        current?.fixtureId === fixtureId
+          ? {
+              ...current,
+              occupiedSeats: Array.from(
+                new Set([...current.occupiedSeats, ...seatIds]),
+              ),
+            }
+          : current,
+      )
+      setSeatLockState((current) => {
+        const next =
+          current.fixtureId === fixtureId ? { ...current.owners } : {}
+        for (const seatId of seatIds) delete next[seatId]
+        return { fixtureId, owners: next }
+      })
+      setSeatSelection((current) => ({
+        ...current,
+        seats:
+          current.fixtureKey === selectedFixtureKey
+            ? current.seats.filter((seatId) => !seatIds.includes(seatId))
+            : current.seats,
+      }))
+    })
+
+    const renewalTimer = window.setInterval(() => {
+      if (!socket.connected) return
+      for (const seatId of selectedSeatsRef.current) {
+        lockSelectedSeat(seatId)
+      }
+    }, 60_000)
+
+    return () => {
+      controller.abort()
+      window.clearInterval(renewalTimer)
+      socket.disconnect()
+      if (socketRef.current === socket) socketRef.current = null
+    }
   }, [canBookSelectedFixture, selectedFixtureId, selectedFixtureKey])
 
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -193,18 +402,49 @@ export default function BookingForm() {
       setSeatError("Please wait while we confirm seat availability.")
       return
     }
+    if (!socketConnected) {
+      setSeatError("Reconnect to live seat availability before reserving.")
+      return
+    }
+    if (
+      selectedSeats.some(
+        (seatId) =>
+          seatLockOwners[seatId] !== undefined &&
+          seatLockOwners[seatId] !== user?._id,
+      )
+    ) {
+      setReviewMessage(
+        "One or more selected seats are held by another guest. Please choose different seats.",
+      )
+      return
+    }
 
     setSubmitting(true)
     try {
+      const requestBody = {
+        fixtureId: selectedFixtureOption.fixture._id,
+        category,
+        seats: selectedSeats,
+      }
+      const fingerprint = JSON.stringify([
+        requestBody.fixtureId,
+        requestBody.category,
+        [...requestBody.seats].sort(),
+      ])
+      if (idempotencyRequest.current?.fingerprint !== fingerprint) {
+        idempotencyRequest.current = {
+          fingerprint,
+          key: crypto.randomUUID(),
+        }
+      }
       const response = await fetch("/api/auth/booking", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": idempotencyRequest.current.key,
+        },
         credentials: "include",
-        body: JSON.stringify({
-          fixtureId: selectedFixtureOption.fixture._id,
-          category,
-          seats: selectedSeats,
-        }),
+        body: JSON.stringify(requestBody),
       })
       const data: unknown = await response.json()
       if (!response.ok) {
@@ -230,19 +470,64 @@ export default function BookingForm() {
   }
 
   const toggleSeat = (seat: string) => {
-    setSeatSelection((current) => {
-      const currentSeats =
-        current.fixtureKey === selectedFixtureKey ? current.seats : []
+    const socket = socketRef.current
+    if (!socket?.connected || !selectedFixtureId) {
+      setSeatError("Reconnect to live seat availability before selecting seats.")
+      return
+    }
 
-      return {
-        fixtureKey: selectedFixtureKey,
-        seats: currentSeats.includes(seat)
-          ? currentSeats.filter((selectedSeat) => selectedSeat !== seat)
-          : currentSeats.length < 6
-            ? [...currentSeats, seat]
-            : currentSeats,
-      }
-    })
+    if (selectedSeats.includes(seat)) {
+      setSeatSelection((current) => ({
+        ...current,
+        seats: current.seats.filter((selectedSeat) => selectedSeat !== seat),
+      }))
+      socket.emit("seat:unlock", {
+        matchId: selectedFixtureId,
+        seatId: seat,
+      })
+      setReviewMessage("")
+      return
+    }
+
+    setPendingSeatState((current) => ({
+      fixtureId: selectedFixtureId,
+      seats: [
+        ...(current.fixtureId === selectedFixtureId ? current.seats : []),
+        seat,
+      ],
+    }))
+    socket.emit(
+      "seat:lock",
+      { matchId: selectedFixtureId, seatId: seat },
+      (result) => {
+        setPendingSeatState((current) => ({
+          fixtureId: selectedFixtureId,
+          seats:
+            current.fixtureId === selectedFixtureId
+              ? current.seats.filter((id) => id !== seat)
+              : [],
+        }))
+        if (!result.ok) {
+          setReviewMessage(
+            result.message ??
+              "We could not hold this seat. Please choose another.",
+          )
+          return
+        }
+
+        setSeatSelection((current) => {
+          const currentSeats =
+            current.fixtureKey === selectedFixtureKey ? current.seats : []
+          if (currentSeats.includes(seat) || currentSeats.length >= 6) {
+            return { fixtureKey: selectedFixtureKey, seats: currentSeats }
+          }
+          return {
+            fixtureKey: selectedFixtureKey,
+            seats: [...currentSeats, seat],
+          }
+        })
+      },
+    )
     setReviewMessage("")
   }
 
@@ -355,15 +640,21 @@ export default function BookingForm() {
                 <SeatingPlan
                   selectedSeats={selectedSeats}
                   occupiedSeats={occupiedSeats}
-                  disabled={!availabilityIsCurrent}
+                  lockedSeats={lockedSeats}
+                  pendingSeats={pendingSeats}
+                  disabled={!availabilityIsCurrent || !socketConnected}
                   maxSeats={6}
                   onSeatToggle={toggleSeat}
                 />
-                {selectedFixtureId && !availabilityIsCurrent && !seatError && (
+                {selectedFixtureId &&
+                  (!availabilityIsCurrent || !socketConnected) &&
+                  !seatError && (
                   <p className="text-sm text-text-muted" role="status">
-                    Checking seat availability...
+                    {!socketConnected
+                      ? "Connecting to live seat availability..."
+                      : "Checking seat availability..."}
                   </p>
-                )}
+                  )}
                 {seatError && (
                   <p role="alert" className="text-sm text-champagne">
                     {seatError}

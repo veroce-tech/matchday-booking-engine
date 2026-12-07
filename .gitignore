@@ -20,3 +20,5 @@ coverage
 # --- Logs & Operating System Files ---
 *.log
 .DS_Store
+.github
+.github/copilot-instructions.md

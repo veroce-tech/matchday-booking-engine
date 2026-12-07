@@ -16,7 +16,7 @@ interface Reservation {
   seats: string[]
   unitPriceCents: number
   totalCents: number
-  status: string
+  status: "confirmed" | "cancelled"
   createdAt: string
   fixture: ReservationFixture | null
 }
@@ -78,7 +78,7 @@ const parseReservation = (value: unknown): Reservation | null => {
     typeof totalCents !== "number" ||
     !Number.isInteger(totalCents) ||
     totalCents < 1 ||
-    status !== "confirmed" ||
+    (status !== "confirmed" && status !== "cancelled") ||
     !isString(createdAt) ||
     Number.isNaN(Date.parse(createdAt)) ||
     (fixture !== null && parsedFixture === null)
@@ -209,7 +209,7 @@ export default function BookingHistory() {
           Reservation history
         </h1>
         <p className="mt-4 text-sm leading-7 text-text-muted sm:text-base">
-          Review your confirmed seats, match details, and reservation totals.
+          Review reservation status, match details, seats, and totals.
         </p>
       </header>
 
@@ -256,8 +256,14 @@ export default function BookingHistory() {
                         ? `${reservation.fixture.home} vs ${reservation.fixture.away}`
                         : "Fixture details unavailable"}
                     </h2>
-                    <span className="rounded-full border border-champagne/30 px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-champagne">
-                      Confirmed
+                    <span
+                      className={`rounded-full border px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.14em] ${
+                        reservation.status === "confirmed"
+                          ? "border-champagne/30 text-champagne"
+                          : "border-border text-text-muted"
+                      }`}
+                    >
+                      {reservation.status}
                     </span>
                   </div>
                   <p className="mt-2 text-sm text-text-muted">
@@ -291,6 +297,12 @@ export default function BookingHistory() {
                       </dd>
                     </div>
                   </dl>
+                  <Link
+                    to={`/history/${encodeURIComponent(reservation._id)}`}
+                    className="mt-5 inline-flex rounded-lg text-sm font-semibold text-champagne hover:text-beige hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne"
+                  >
+                    View reservation details
+                  </Link>
                 </div>
                 <div className="border-t border-border-subtle pt-4 text-left lg:min-w-36 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0 lg:text-right">
                   <p className="text-xs uppercase tracking-[0.12em] text-text-muted">

@@ -3,6 +3,7 @@ import AdminLogIn from "./components/AdminLogIn"
 import AdminSignUp from "./components/AdminSignUp"
 import BookingForm from "./components/BookingForm"
 import BookingHistory from "./components/BookingHistory"
+import BookingDetails from "./components/BookingDetails"
 import Dashboard from "./components/Dashboard"
 import FAQ from "./components/FAQ"
 import Fixtures from "./components/Fixtures"
@@ -107,6 +108,7 @@ function App() {
             <Route path="profile" element={<Profile />} />
             <Route path="booking/form" element={<BookingForm />} />
             <Route path="history" element={<BookingHistory />} />
+            <Route path="history/:bookingId" element={<BookingDetails />} />
             <Route path="payment/success" element={<PaymentSuccess />} />
           </Route>
           <Route element={<RequireUser role="admin" />}>

@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from "react"
 import { useAuth } from "../context/AuthContext"
 import validateUserCredentials from "../context/validateUserCredentials"
+import { getNameValidationError } from "../utils/nameValidation"
 import ConfirmDialog from "./ConfirmDialog"
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -47,6 +48,8 @@ export default function Profile() {
   const [passwordError, setPasswordError] = useState("")
   const [passwordSuccess, setPasswordSuccess] = useState("")
   const [changingPassword, setChangingPassword] = useState(false)
+  const usernameError =
+    getNameValidationError(username, false) || errors.username?.[0] || ""
 
   const requestProfileUpdate = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -186,15 +189,31 @@ export default function Profile() {
                 autoComplete="name"
                 required
                 maxLength={64}
+                pattern="[A-Za-z0-9.]+"
                 value={username}
-                onChange={(event) => setUsername(event.target.value)}
+                onChange={(event) => {
+                  setUsername(event.target.value)
+                  setErrors((current) => {
+                    const next = { ...current }
+                    delete next.username
+                    return next
+                  })
+                }}
+                aria-invalid={usernameError.length > 0}
+                aria-describedby={
+                  usernameError ? "profile-username-error" : undefined
+                }
                 className={inputClassName}
               />
-              {errors.username?.map((error) => (
-                <p key={error} className="mt-2 text-sm text-champagne">
-                  {error}
+              {usernameError && (
+                <p
+                  id="profile-username-error"
+                  className="mt-1.5 text-sm text-red-500"
+                  role="alert"
+                >
+                  {usernameError}
                 </p>
-              ))}
+              )}
             </div>
 
             <div>

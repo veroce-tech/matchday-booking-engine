@@ -10,5 +10,12 @@ export const connectDB = async () => {
   }
 
   await mongoose.connect(mongoUri)
+  const hello = await mongoose.connection.db?.admin().command({ hello: 1 })
+  if (typeof hello?.setName !== "string" && hello?.msg !== "isdbgrid") {
+    await mongoose.disconnect()
+    throw new Error(
+      "MongoDB transactions require MONGO_URI to connect to a replica set or sharded cluster.",
+    )
+  }
   console.log("MongoDB connection established.")
 }

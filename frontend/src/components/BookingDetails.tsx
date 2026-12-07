@@ -1,0 +1,343 @@
+import { useEffect, useState } from "react"
+import { Link, useParams } from "react-router-dom"
+import ConfirmDialog from "./ConfirmDialog"
+
+interface ReservationFixture {
+  competition: string
+  home: string
+  away: string
+  date: string
+  time: string
+  venue: string
+}
+
+interface Reservation {
+  _id: string
+  category: string
+  seats: string[]
+  unitPriceCents: number
+  totalCents: number
+  status: "confirmed" | "cancelled"
+  createdAt: string
+  cancelledAt: string | null
+  fixture: ReservationFixture | null
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+const isString = (value: unknown): value is string =>
+  typeof value === "string" && value.trim().length > 0
+
+const parseFixture = (value: unknown): ReservationFixture | null => {
+  if (!isRecord(value)) return null
+  const { competition, home, away, date, time, venue } = value
+  if (
+    !isString(competition) ||
+    !isString(home) ||
+    !isString(away) ||
+    !isString(date) ||
+    Number.isNaN(Date.parse(date)) ||
+    !isString(time) ||
+    !isString(venue)
+  ) {
+    return null
+  }
+  return { competition, home, away, date, time, venue }
+}
+
+const parseReservation = (value: unknown): Reservation | null => {
+  if (!isRecord(value)) return null
+  const {
+    _id,
+    category,
+    seats,
+    unitPriceCents,
+    totalCents,
+    status,
+    createdAt,
+    cancelledAt,
+    fixture,
+  } = value
+  const parsedFixture = fixture === null ? null : parseFixture(fixture)
+  if (
+    !isString(_id) ||
+    !isString(category) ||
+    !Array.isArray(seats) ||
+    !seats.every(isString) ||
+    typeof unitPriceCents !== "number" ||
+    !Number.isInteger(unitPriceCents) ||
+    typeof totalCents !== "number" ||
+    !Number.isInteger(totalCents) ||
+    (status !== "confirmed" && status !== "cancelled") ||
+    !isString(createdAt) ||
+    Number.isNaN(Date.parse(createdAt)) ||
+    (cancelledAt !== null &&
+      (!isString(cancelledAt) || Number.isNaN(Date.parse(cancelledAt)))) ||
+    (fixture !== null && parsedFixture === null)
+  ) {
+    return null
+  }
+  return {
+    _id,
+    category,
+    seats,
+    unitPriceCents,
+    totalCents,
+    status,
+    createdAt,
+    cancelledAt,
+    fixture: parsedFixture,
+  }
+}
+
+const formatPrice = (cents: number) =>
+  (cents / 100).toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+  })
+
+const formatDate = (value: string) =>
+  new Intl.DateTimeFormat("en-US", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(new Date(value))
+
+const formatCategory = (category: string) =>
+  category
+    .split("-")
+    .map((word) => `${word[0]?.toUpperCase()}${word.slice(1)}`)
+    .join(" ")
+
+export default function BookingDetails() {
+  const { bookingId } = useParams()
+  const [reservation, setReservation] = useState<Reservation | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false)
+  const [error, setError] = useState("")
+  const [notice, setNotice] = useState("")
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const loadReservation = async () => {
+      if (!bookingId) return
+      try {
+        const response = await fetch(
+          `/api/auth/booking/${encodeURIComponent(bookingId)}`,
+          { credentials: "include", signal: controller.signal },
+        )
+        const data: unknown = await response.json()
+        if (!response.ok) {
+          setError(
+            isRecord(data) && isString(data.message)
+              ? data.message
+              : "We could not load this reservation.",
+          )
+          return
+        }
+
+        const parsed = isRecord(data)
+          ? parseReservation(data.reservation)
+          : null
+        if (!parsed) {
+          throw new Error("The reservation detail response is invalid.")
+        }
+        setReservation(parsed)
+      } catch (requestError) {
+        if (!controller.signal.aborted) {
+          console.error("Reservation detail request failed:", requestError)
+          setError(
+            "We could not load this reservation. Please try again shortly.",
+          )
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
+      }
+    }
+
+    void loadReservation()
+    return () => controller.abort()
+  }, [bookingId])
+
+  const cancelReservation = async () => {
+    if (!bookingId) return
+    setSubmitting(true)
+    setError("")
+    setNotice("")
+    try {
+      const response = await fetch(
+        `/api/auth/booking/${encodeURIComponent(bookingId)}`,
+        { method: "DELETE", credentials: "include" },
+      )
+      const data: unknown = await response.json()
+      if (!response.ok) {
+        setError(
+          isRecord(data) && isString(data.message)
+            ? data.message
+            : "We could not cancel this reservation.",
+        )
+        return
+      }
+
+      setReservation((current) =>
+        current
+          ? {
+              ...current,
+              status: "cancelled",
+              cancelledAt: new Date().toISOString(),
+            }
+          : current,
+      )
+      setNotice(
+        isRecord(data) && isString(data.message)
+          ? data.message
+          : "Your reservation has been cancelled.",
+      )
+      setShowCancelConfirm(false)
+    } catch (requestError) {
+      console.error("Reservation cancellation request failed:", requestError)
+      setError("We could not cancel this reservation. Please try again shortly.")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-4xl px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
+      <Link
+        to="/history"
+        className="text-sm font-semibold text-champagne hover:text-beige hover:underline"
+      >
+        ← Back to reservation history
+      </Link>
+
+      {!bookingId ? (
+        <p className="py-12 text-sm text-champagne" role="alert">
+          The reservation could not be found.
+        </p>
+      ) : loading ? (
+        <p className="py-12 text-sm text-text-muted" role="status">
+          Loading reservation details…
+        </p>
+      ) : error && !reservation ? (
+        <p className="py-12 text-sm text-champagne" role="alert">
+          {error}
+        </p>
+      ) : reservation ? (
+        <section className="luxury-card mt-6 p-6 sm:p-9">
+          <div className="flex flex-wrap items-start justify-between gap-5">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-champagne">
+                Reservation details
+              </p>
+              <h1 className="mt-3 font-display text-3xl font-semibold text-beige sm:text-4xl">
+                {reservation.fixture
+                  ? `${reservation.fixture.home} vs ${reservation.fixture.away}`
+                  : "Fixture details unavailable"}
+              </h1>
+              <p className="mt-3 text-sm text-text-muted">
+                {reservation.fixture
+                  ? `${reservation.fixture.competition} · ${formatDate(reservation.fixture.date)} · ${reservation.fixture.time} · ${reservation.fixture.venue}`
+                  : "The fixture details are no longer available."}
+              </p>
+            </div>
+            <span className="rounded-full border border-champagne/30 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-champagne">
+              {reservation.status}
+            </span>
+          </div>
+
+          <dl className="mt-8 grid gap-5 border-t border-border-subtle pt-6 sm:grid-cols-2">
+            <div>
+              <dt className="text-xs uppercase tracking-[0.12em] text-text-muted">
+                Reservation reference
+              </dt>
+              <dd className="mt-1 break-all font-mono text-sm text-beige">
+                {reservation._id}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-[0.12em] text-text-muted">
+                Seating tier
+              </dt>
+              <dd className="mt-1 text-sm font-medium text-beige">
+                {formatCategory(reservation.category)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-[0.12em] text-text-muted">
+                Seats
+              </dt>
+              <dd className="mt-1 text-sm font-medium text-beige">
+                {reservation.seats.join(", ")}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-[0.12em] text-text-muted">
+                Reserved on
+              </dt>
+              <dd className="mt-1 text-sm font-medium text-beige">
+                {formatDate(reservation.createdAt)}
+              </dd>
+            </div>
+            {reservation.cancelledAt && (
+              <div>
+                <dt className="text-xs uppercase tracking-[0.12em] text-text-muted">
+                  Cancelled on
+                </dt>
+                <dd className="mt-1 text-sm font-medium text-beige">
+                  {formatDate(reservation.cancelledAt)}
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt className="text-xs uppercase tracking-[0.12em] text-text-muted">
+                Total
+              </dt>
+              <dd className="mt-1 font-display text-2xl font-semibold text-champagne">
+                {formatPrice(reservation.totalCents)}
+              </dd>
+              <p className="mt-1 text-xs text-text-muted">
+                {formatPrice(reservation.unitPriceCents)} per seat; no payment
+                has been collected.
+              </p>
+            </div>
+          </dl>
+
+          {error && (
+            <p className="mt-6 text-sm text-champagne" role="alert">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p className="mt-6 text-sm text-champagne" role="status">
+              {notice}
+            </p>
+          )}
+
+          {reservation.status === "confirmed" && (
+            <button
+              type="button"
+              onClick={() => setShowCancelConfirm(true)}
+              disabled={submitting}
+              className="luxury-button luxury-button-secondary mt-7 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Cancel reservation
+            </button>
+          )}
+        </section>
+      ) : null}
+
+      <ConfirmDialog
+        isOpen={showCancelConfirm}
+        prompt="Cancel this reservation? The seats will be returned to availability. Reservations cannot be cancelled after kickoff."
+        confirmLabel="Cancel reservation"
+        onCancel={() => {
+          if (!submitting) setShowCancelConfirm(false)
+        }}
+        onConfirm={cancelReservation}
+        confirming={submitting}
+      />
+    </div>
+  )
+}

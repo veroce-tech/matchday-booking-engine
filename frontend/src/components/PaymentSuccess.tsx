@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom"
 interface BookingLocationState {
   booking?: {
     booking?: {
+      _id?: string
       seats?: string[]
       totalCents?: number
     }
@@ -74,8 +75,18 @@ export default function PaymentSuccess() {
           collected.
         </p>
         <Link
-          to="/fixtures"
+          to={
+            booking._id
+              ? `/history/${encodeURIComponent(booking._id)}`
+              : "/history"
+          }
           className="luxury-button luxury-button-primary mt-8"
+        >
+          View reservation details
+        </Link>
+        <Link
+          to="/fixtures"
+          className="mt-4 inline-flex rounded-lg text-sm font-semibold text-champagne hover:text-beige hover:underline"
         >
           Explore matches
         </Link>

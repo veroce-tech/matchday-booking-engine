@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from "react-router-dom"
 import { useAuth } from "../context/AuthContext"
 import validateUserCredentials from "../context/validateUserCredentials"
 import { parseAuthResponse } from "../utils/authResponse"
+import { getNameValidationError } from "../utils/nameValidation"
 
 export default function UserSignUp() {
   const [name, setName] = useState("")
@@ -12,6 +13,8 @@ export default function UserSignUp() {
   const [serverErrors, setServerErrors] = useState("")
   const [serverNotice, setServerNotice] = useState("")
   const [submitting, setSubmitting] = useState<boolean>(false)
+  const nameError =
+    getNameValidationError(name, false) || errors.username?.[0] || ""
 
   const { setUser } = useAuth()
   const navigate = useNavigate()
@@ -21,6 +24,11 @@ export default function UserSignUp() {
     setErrors({})
     setServerErrors("")
     setServerNotice("")
+    const validationError = getNameValidationError(name, false)
+    if (validationError) {
+      setErrors({ username: [validationError] })
+      return
+    }
     setSubmitting(true)
     const role = "user"
 
@@ -137,12 +145,32 @@ export default function UserSignUp() {
                 <input
                   id="signup-name"
                   type="text"
-                  placeholder="e.g. Alex Johnson"
+                  placeholder="e.g. Alex.Johnson"
+                  maxLength={64}
+                  pattern="[A-Za-z0-9.]+"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(event) => {
+                    setName(event.target.value)
+                    setErrors((current) => {
+                      const next = { ...current }
+                      delete next.username
+                      return next
+                    })
+                  }}
                   autoComplete="name"
+                  aria-invalid={nameError.length > 0}
+                  aria-describedby={nameError ? "signup-name-error" : undefined}
                   className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-beige outline-none transition placeholder:text-muted focus:border-champagne focus:ring-4 focus:ring-champagne/15"
                 />
+                {nameError && (
+                  <p
+                    id="signup-name-error"
+                    className="mt-1.5 text-sm text-red-500"
+                    role="alert"
+                  >
+                    {nameError}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -192,8 +220,9 @@ export default function UserSignUp() {
               </button>
             </form>
 
-            {Object.values(errors)
-              .flat()
+            {Object.entries(errors)
+              .filter(([field]) => field !== "username")
+              .flatMap(([, fieldErrors]) => fieldErrors)
               .map((error) => (
                 <div
                   key={error}

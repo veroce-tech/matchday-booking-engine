@@ -19,7 +19,10 @@ export interface IBooking extends Document {
   seats: string[]
   unitPriceCents: number
   totalCents: number
-  status: "confirmed"
+  idempotencyKey?: string
+  requestHash?: string
+  status: "confirmed" | "cancelled"
+  cancelledAt?: Date
   createdAt: Date
   updatedAt: Date
 }
@@ -40,28 +43,59 @@ const bookingSchema = new Schema<IBooking>(
   {
     user: { type: Schema.Types.ObjectId, ref: "User", required: true },
     fixture: { type: Schema.Types.ObjectId, ref: "Fixture", required: true },
-    fixtureSnapshot: {
-      type: bookingFixtureSnapshotSchema,
-      required: true,
-    },
+    fixtureSnapshot: { type: bookingFixtureSnapshotSchema },
     category: {
       type: String,
       enum: ["pitch-side", "lower-tier", "upper-tier"],
       required: true,
     },
     seats: {
-      type: [String],
+      type: [{ type: String, match: /^[A-E][1-8]$/ }],
       required: true,
-      validate: [(value: string[]) => value.length > 0 && value.length <= 6],
+      validate: [
+        (value: string[]) =>
+          value.length > 0 &&
+          value.length <= 6 &&
+          new Set(value).size === value.length,
+      ],
     },
     unitPriceCents: { type: Number, required: true, min: 1, max: 10 },
-    totalCents: { type: Number, required: true, min: 1, max: 60 },
-    status: { type: String, enum: ["confirmed"], default: "confirmed" },
+    totalCents: {
+      type: Number,
+      required: true,
+      min: 1,
+      max: 60,
+    },
+    idempotencyKey: { type: String, minlength: 16, maxlength: 128 },
+    requestHash: { type: String, match: /^[a-f\d]{64}$/ },
+    status: {
+      type: String,
+      enum: ["confirmed", "cancelled"],
+      default: "confirmed",
+      required: true,
+    },
+    cancelledAt: { type: Date },
   },
   { timestamps: true },
 )
 
+bookingSchema.pre("validate", function () {
+  if (this.totalCents !== this.unitPriceCents * this.seats.length) {
+    this.invalidate(
+      "totalCents",
+      "The reservation total must match its seat count and price.",
+    )
+  }
+})
+
 bookingSchema.index({ fixture: 1, createdAt: -1 })
-bookingSchema.index({ user: 1, createdAt: -1 })
+bookingSchema.index({ user: 1, createdAt: -1, _id: -1 })
+bookingSchema.index(
+  { user: 1, idempotencyKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { idempotencyKey: { $type: "string" } },
+  },
+)
 
 export const Booking = model<IBooking>("Booking", bookingSchema)

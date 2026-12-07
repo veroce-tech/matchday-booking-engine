@@ -16,6 +16,17 @@ import {
   sendPasswordResetEmail,
 } from "../utils/sendMail.js"
 import { hashPassword, verifyPassword } from "../utils/password.js"
+import {
+  isValidName,
+  NAME_VALIDATION_MESSAGE,
+} from "../utils/nameValidation.js"
+
+const signupNameSchema = z
+  .string()
+  .max(64)
+  .refine((value) => value === "" || isValidName(value), {
+    message: NAME_VALIDATION_MESSAGE,
+  })
 
 const emailSchema = z
   .string()
@@ -23,8 +34,8 @@ const emailSchema = z
   .pipe(z.email({ message: "Enter a valid email address." }))
   .transform((email) => email.toLowerCase())
 
-const signUpSchema = z.object({
-  username: z.string().trim().max(64),
+const signUpSchema = z.strictObject({
+  username: signupNameSchema,
   email: emailSchema,
   password: z
     .string()
@@ -37,7 +48,7 @@ const signUpSchema = z.object({
   role: z.enum(["user", "admin"]),
 })
 
-const logInSchema = z.object({
+const logInSchema = z.strictObject({
   email: emailSchema,
   password: z
     .string()
@@ -46,8 +57,8 @@ const logInSchema = z.object({
   role: z.enum(["user", "admin"]),
 })
 
-const passwordResetRequestSchema = z.object({ email: emailSchema })
-const passwordResetSchema = z.object({
+const passwordResetRequestSchema = z.strictObject({ email: emailSchema })
+const passwordResetSchema = z.strictObject({
   password: z
     .string()
     .min(8, {
@@ -78,9 +89,9 @@ const passwordChangeSchema = z.strictObject({
 const profileUpdateSchema = z.strictObject({
   username: z
     .string()
-    .trim()
     .min(1, { message: "Enter your name." })
-    .max(64),
+    .max(64)
+    .refine(isValidName, { message: NAME_VALIDATION_MESSAGE }),
   email: emailSchema,
 })
 
@@ -193,6 +204,11 @@ export const signUp = async (req: Request, res: Response) => {
     }
 
     const name = (username || email.split("@")[0]).slice(0, 64)
+    if (!isValidName(name)) {
+      return res.status(400).json({
+        errors: { username: [NAME_VALIDATION_MESSAGE] },
+      })
+    }
 
     const existingUser = await User.findOne({ email })
     if (existingUser) {

@@ -1,6 +1,8 @@
 interface SeatingPlanProps {
   selectedSeats: string[]
   occupiedSeats: string[]
+  lockedSeats: string[]
+  pendingSeats: string[]
   disabled?: boolean
   onSeatToggle: (seat: string) => void
   maxSeats: number
@@ -13,6 +15,8 @@ const seats = Array.from({ length: 40 }, (_, index) => ({
 export default function SeatingPlan({
   selectedSeats,
   occupiedSeats,
+  lockedSeats,
+  pendingSeats,
   disabled = false,
   onSeatToggle,
   maxSeats,
@@ -51,22 +55,34 @@ export default function SeatingPlan({
       >
         {seats.map(({ id }) => {
           const occupied = occupiedSeats.includes(id)
+          const locked = lockedSeats.includes(id)
+          const pending = pendingSeats.includes(id)
           const isSelected = selectedSeats.includes(id)
           const isAtLimit = selectedSeats.length >= maxSeats
+          const unavailable = occupied || locked
 
           return (
             <button
               key={id}
               type="button"
-              disabled={disabled || occupied || (!isSelected && isAtLimit)}
-              aria-label={`Seat ${id}, ${occupied ? "occupied" : isSelected ? "selected" : "available"}`}
+              disabled={
+                disabled ||
+                unavailable ||
+                pending ||
+                (!isSelected && isAtLimit)
+              }
+              aria-label={`Seat ${id}, ${occupied ? "occupied" : locked ? "held by another guest" : pending ? "being held" : isSelected ? "selected" : "available"}`}
               aria-pressed={isSelected}
               onClick={() => onSeatToggle(id)}
               className={`seat-control aspect-square border disabled:cursor-not-allowed ${
                 occupied
                   ? "rounded-sm border-border-subtle bg-surface-hover opacity-45"
+                  : locked
+                    ? "rounded-sm border-champagne/40 bg-surface-hover text-text-muted opacity-60"
                   : disabled
                     ? "rounded-sm border-border bg-surface text-text-muted opacity-45"
+                  : pending
+                    ? "rounded-sm border-champagne/40 bg-surface-hover text-text-muted opacity-60"
                   : isSelected
                     ? "rounded-sm border-champagne bg-champagne text-background shadow-[0_0_16px_rgb(214_193_155_/24%)]"
                     : "rounded-sm border-border bg-surface text-text-secondary hover:border-champagne/70 hover:bg-surface-hover hover:text-beige"
@@ -97,6 +113,10 @@ export default function SeatingPlan({
         <span className="flex items-center gap-2">
           <span className="h-3 w-3 border border-border-subtle bg-surface-hover opacity-45" />
           Occupied
+        </span>
+        <span className="flex items-center gap-2">
+          <span className="h-3 w-3 border border-champagne/40 bg-surface-hover opacity-60" />
+          Held by another guest
         </span>
       </div>
     </section>

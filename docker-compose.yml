@@ -6,12 +6,17 @@ services:
   mongo:
     container_name: matchday-booking-engine_mongo
     image: mongo:9.0.8
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     ports:
       - "127.0.0.1:27017:27017"
     volumes:
       - mongo_data:/data/db
     healthcheck:
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/27017"]
+      test:
+        [
+          "CMD-SHELL",
+          "mongosh --quiet --eval 'try { rs.status(); db.hello().isWritablePrimary } catch (error) { rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"mongo:27017\" }] }); false }' | grep -q '^true$'",
+        ]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -29,7 +34,7 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      MONGO_URI: mongodb://mongo:27017/matchday
+      MONGO_URI: mongodb://mongo:27017/matchday?replicaSet=rs0
     volumes:
       - ./backend:/app/backend
       - /app/backend/node_modules

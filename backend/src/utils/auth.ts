@@ -25,9 +25,13 @@ export const isPrivilegedAdminEmail = (email: string) =>
 
 export const getJwtSecret = () => {
   const secret = process.env.JWT_SECRET
-  if (!secret) {
+  if (
+    !secret ||
+    Buffer.byteLength(secret, "utf8") < 32 ||
+    /^(replace-with|change-me|your-secret)/i.test(secret)
+  ) {
     throw new Error(
-      "The authentication service is not properly configured. Please contact support.",
+      "JWT_SECRET must be a non-placeholder value of at least 32 bytes. Generate one with `openssl rand -base64 48`.",
     )
   }
   return secret

@@ -1,0 +1,26 @@
+[
+  {
+    "competition": "Premier League",
+    "home": "Arsenal",
+    "away": "Chelsea",
+    "date": "2027-01-16",
+    "time": "17:30",
+    "venue": "Wembley Stadium"
+  },
+  {
+    "competition": "La Liga",
+    "home": "Barcelona",
+    "away": "Real Madrid",
+    "date": "2027-01-17",
+    "time": "20:00",
+    "venue": "Camp Nou Stadium"
+  },
+  {
+    "competition": "Serie A",
+    "home": "Inter Milan",
+    "away": "AC Milan",
+    "date": "2027-01-23",
+    "time": "19:45",
+    "venue": "San Siro Stadium"
+  }
+]

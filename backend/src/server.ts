@@ -3,10 +3,15 @@ import cors from "cors"
 import dotenv from "dotenv"
 import express from "express"
 import { createServer } from "node:http"
-import { Server } from "socket.io"
 import { connectDB } from "./config/db.js"
 import { errorHandler } from "./middleware/errorHandler.js"
+import {
+  createSameOriginGuard,
+  securityHeaders,
+} from "./middleware/securityHeaders.js"
 import authRoutes from "./routes/authRoutes.js"
+import { initializeSeatReservations } from "./realtime/seatReservations.js"
+import { getJwtSecret } from "./utils/auth.js"
 
 dotenv.config()
 
@@ -18,19 +23,20 @@ if (!Number.isInteger(port) || port < 1 || port > 65_535) {
   throw new Error("PORT must be an integer between 1 and 65535.")
 }
 
-const clientUrl = process.env.CLIENT_URL || "http://localhost:5173"
+const clientUrl = new URL(
+  process.env.CLIENT_URL || "http://localhost:5173",
+)
+const backendUrl = new URL(
+  process.env.BACKEND_URL || `http://localhost:${port}`,
+)
+const allowedOrigins = new Set([clientUrl.origin, backendUrl.origin])
 const server = createServer(app)
+initializeSeatReservations(server, clientUrl.origin)
 
-export const io = new Server(server, {
-  cors: {
-    origin: clientUrl,
-    credentials: true,
-  },
-})
-
+app.use(securityHeaders)
 app.use(
   cors({
-    origin: clientUrl,
+    origin: clientUrl.origin,
     credentials: true,
   }),
 )
@@ -38,31 +44,12 @@ app.use(express.json({ limit: "16kb" }))
 app.use(express.urlencoded({ extended: false, limit: "16kb" }))
 app.use(cookieParser())
 
+app.use("/api", createSameOriginGuard(allowedOrigins))
 app.use("/api/auth", authRoutes)
 app.use(errorHandler)
 
-// Real-time seat reservation events
-io.on("connection", (socket) => {
-  console.log(`Client connected: ${socket.id}`)
-
-  socket.on("join:match", (matchId: string) => {
-    socket.join(matchId)
-  })
-
-  socket.on("seat:select", ({ matchId, seatId, userId }) => {
-    socket.to(matchId).emit("seat:locked", { seatId, lockedBy: userId })
-  })
-
-  socket.on("seat:deselect", ({ matchId, seatId }) => {
-    socket.to(matchId).emit("seat:unlocked", { seatId })
-  })
-
-  socket.on("disconnect", () => {
-    console.log(`Client disconnected: ${socket.id}`)
-  })
-})
-
 const startServer = async () => {
+  getJwtSecret()
   await connectDB()
 
   server.listen(port, () => {

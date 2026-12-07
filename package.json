@@ -11,6 +11,8 @@
     "dev:backend": "pnpm --filter backend dev",
     "dev:frontend": "pnpm --filter frontend dev",
     "build:backend": "pnpm --filter backend build",
-    "build:frontend": "pnpm --filter frontend build"
+    "build:frontend": "pnpm --filter frontend build",
+    "migrate": "pnpm --filter backend migrate",
+    "seed": "pnpm --filter backend seed"
   }
 }
