@@ -57,6 +57,9 @@ export default function NavBar() {
           <NavLink to="/fixtures" className={navClass}>
             Fixtures
           </NavLink>
+          <NavLink to="/booking/form" className={navClass}>
+            Booking
+          </NavLink>
           <NavLink to="/guideline" className={`${navClass} hidden md:block`}>
             The experience
           </NavLink>
