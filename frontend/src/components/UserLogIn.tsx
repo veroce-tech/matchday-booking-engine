@@ -1,12 +1,13 @@
 import { useState, type SubmitEvent } from "react"
-import { NavLink, useNavigate } from "react-router-dom"
+import { NavLink, useLocation, useNavigate } from "react-router-dom"
 import { useAuth } from "../context/AuthContext"
 import validateUserCredentials from "../context/validateUserCredentials"
-import { parseAuthResponse } from "../utils/authResponse"
+import { getRedirectTarget, parseAuthResponse } from "../utils/authResponse"
 
 export default function UserLogIn() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState<Record<string, string[]>>({})
   const [serverError, setServerError] = useState("")
   const [serverNotice, setServerNotice] = useState("")
@@ -14,6 +15,8 @@ export default function UserLogIn() {
 
   const { setUser } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const redirectTarget = getRedirectTarget(location.state)
 
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -70,7 +73,7 @@ export default function UserLogIn() {
         return
       }
 
-      navigate("/dashboard")
+      navigate(redirectTarget, { replace: true })
     } catch {
       setServerError(
         "We could not complete your sign-in. Please try again shortly.",
@@ -95,7 +98,8 @@ export default function UserLogIn() {
               Welcome back.
             </h1>
             <p className="mt-5 max-w-sm text-base leading-relaxed text-muted">
-              Sign in to review upcoming matches and manage your reservations.
+              Sign in to review upcoming matches, claim seats, and manage your
+              reservations.
             </p>
           </div>
         </div>
@@ -112,9 +116,10 @@ export default function UserLogIn() {
             </div>
             <NavLink
               to="/login"
-              className="shrink-0 rounded-lg px-2 py-1 text-sm font-semibold text-muted transition-colors hover:text-champagne focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne"
+              state={location.state}
+              className="shrink-0 rounded-lg px-2 py-1 text-sm font-semibold text-muted transition-colors hover:text-champagne"
             >
-              ← Back to account selection
+              ← Account selection
             </NavLink>
           </div>
 
@@ -138,7 +143,7 @@ export default function UserLogIn() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-beige outline-none transition placeholder:text-muted focus:border-champagne focus:ring-4 focus:ring-champagne/15"
+                className="luxury-input"
               />
             </div>
 
@@ -149,17 +154,29 @@ export default function UserLogIn() {
               >
                 Password
               </label>
-              <input
-                id="user-login-password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Enter your password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-beige outline-none transition placeholder:text-muted focus:border-champagne focus:ring-4 focus:ring-champagne/15"
-              />
+              <div className="relative">
+                <input
+                  id="user-login-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="luxury-input pr-20"
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  className="absolute inset-y-0 right-3 my-auto h-fit rounded px-2 py-1 text-xs font-semibold text-champagne hover:text-beige"
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
             </div>
+
             <div className="-mt-2 text-right">
               <NavLink
                 to="/forgot-password"
@@ -172,7 +189,7 @@ export default function UserLogIn() {
             <button
               type="submit"
               disabled={submitting}
-              className="luxury-button luxury-button-primary w-full rounded-xl px-5 py-3.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beige disabled:cursor-not-allowed disabled:opacity-50"
+              className="luxury-button luxury-button-primary w-full"
             >
               {submitting ? "Signing in..." : "Sign in"}
             </button>
@@ -210,9 +227,10 @@ export default function UserLogIn() {
 
           <div className="mt-6 text-center text-sm text-muted">
             <p className="flex items-center justify-center gap-1.5">
-              <span>New to Matchday Booking Engine?</span>
+              <span>New to Veloce Pitch?</span>
               <NavLink
                 to="/signup/user_signup"
+                state={location.state}
                 className="font-semibold text-champagne hover:text-beige hover:underline"
               >
                 Create an account

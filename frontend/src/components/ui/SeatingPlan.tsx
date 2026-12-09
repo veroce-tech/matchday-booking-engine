@@ -5,12 +5,12 @@ interface SeatingPlanProps {
   pendingSeats: string[]
   disabled?: boolean
   onSeatToggle: (seat: string) => void
+  onClearSelection?: () => void
   maxSeats: number
 }
 
-const seats = Array.from({ length: 40 }, (_, index) => ({
-  id: `${String.fromCharCode(65 + Math.floor(index / 8))}${(index % 8) + 1}`,
-}))
+const ROWS = ["A", "B", "C", "D", "E"] as const
+const COLUMNS = [1, 2, 3, 4, 5, 6, 7, 8] as const
 
 export default function SeatingPlan({
   selectedSeats,
@@ -19,103 +19,141 @@ export default function SeatingPlan({
   pendingSeats,
   disabled = false,
   onSeatToggle,
+  onClearSelection,
   maxSeats,
 }: SeatingPlanProps) {
+  const isAtLimit = selectedSeats.length >= maxSeats
+
   return (
     <section
       aria-labelledby="seat-map-heading"
-      className="luxury-card p-5 sm:p-6"
+      className="luxury-card p-5 sm:p-7"
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
+          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-champagne">
+            Stadium seating map
+          </p>
           <h2
             id="seat-map-heading"
-            className="font-display text-xl font-semibold tracking-normal text-beige"
+            className="mt-1.5 font-display text-xl font-semibold tracking-normal text-beige"
           >
             Select your seats
           </h2>
-          <p className="mt-1 text-sm text-text-muted">
-            Select up to {maxSeats} seats.
+          <p className="mt-1 text-xs text-text-muted sm:text-sm">
+            Rows A–E · Select up to {maxSeats} seats per match.
           </p>
         </div>
-        <span className="text-xs tabular-nums text-champagne">
-          {selectedSeats.length} / {maxSeats} selected
-        </span>
+
+        <div className="flex items-center gap-3">
+          <span className="rounded-full border border-champagne/30 bg-champagne/10 px-3 py-1 text-xs font-medium tabular-nums text-champagne">
+            {selectedSeats.length} / {maxSeats} selected
+          </span>
+          {selectedSeats.length > 0 && onClearSelection && (
+            <button
+              type="button"
+              onClick={onClearSelection}
+              className="text-xs font-medium text-text-muted underline-offset-4 transition-colors hover:text-beige hover:underline"
+            >
+              Clear
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="mx-auto mt-7 h-1 max-w-[72%] bg-champagne/70" />
-      <p className="mb-6 mt-2 text-center text-[0.65rem] uppercase tracking-[0.18em] text-text-muted">
-        Field
-      </p>
+      <div className="mt-7 flex flex-col items-center">
+        <div className="h-1.5 w-4/5 max-w-md rounded-full bg-linear-to-r from-transparent via-champagne/75 to-transparent" />
+        <p className="mb-6 mt-2 text-[0.65rem] font-semibold uppercase tracking-[0.22em] text-text-muted">
+          Pitch touchline · Field view
+        </p>
+      </div>
 
       <div
-        className="mx-auto grid max-w-md grid-cols-8 gap-2 sm:gap-3"
+        className="mx-auto max-w-lg space-y-2.5"
         role="group"
         aria-label="Available seats"
       >
-        {seats.map(({ id }) => {
-          const occupied = occupiedSeats.includes(id)
-          const locked = lockedSeats.includes(id)
-          const pending = pendingSeats.includes(id)
-          const isSelected = selectedSeats.includes(id)
-          const isAtLimit = selectedSeats.length >= maxSeats
-          const unavailable = occupied || locked
-
-          return (
-            <button
-              key={id}
-              type="button"
-              disabled={
-                disabled ||
-                unavailable ||
-                pending ||
-                (!isSelected && isAtLimit)
-              }
-              aria-label={`Seat ${id}, ${occupied ? "occupied" : locked ? "held by another guest" : pending ? "being held" : isSelected ? "selected" : "available"}`}
-              aria-pressed={isSelected}
-              onClick={() => onSeatToggle(id)}
-              className={`seat-control aspect-square border disabled:cursor-not-allowed ${
-                occupied
-                  ? "rounded-sm border-border-subtle bg-surface-hover opacity-45"
-                  : locked
-                    ? "rounded-sm border-champagne/40 bg-surface-hover text-text-muted opacity-60"
-                  : disabled
-                    ? "rounded-sm border-border bg-surface text-text-muted opacity-45"
-                  : pending
-                    ? "rounded-sm border-champagne/40 bg-surface-hover text-text-muted opacity-60"
-                  : isSelected
-                    ? "rounded-sm border-champagne bg-champagne text-background shadow-[0_0_16px_rgb(214_193_155_/24%)]"
-                    : "rounded-sm border-border bg-surface text-text-secondary hover:border-champagne/70 hover:bg-surface-hover hover:text-beige"
-              }`}
+        {ROWS.map((row) => (
+          <div key={row} className="grid grid-cols-[1.5rem_1fr] items-center gap-2 sm:gap-3">
+            <span
+              aria-hidden="true"
+              className="text-center text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-text-muted"
             >
-              <span
-                aria-hidden="true"
-                className="block text-[0.58rem] sm:text-xs"
-              >
-                {id}
-              </span>
-            </button>
-          )
-        })}
+              {row}
+            </span>
+            <div className="grid grid-cols-8 gap-1.5 sm:gap-2.5">
+              {COLUMNS.map((col) => {
+                const id = `${row}${col}`
+                const occupied = occupiedSeats.includes(id)
+                const locked = lockedSeats.includes(id)
+                const pending = pendingSeats.includes(id)
+                const isSelected = selectedSeats.includes(id)
+                const unavailable = occupied || locked
+
+                const statusLabel = occupied
+                  ? "occupied"
+                  : locked
+                    ? "held by another guest"
+                    : pending
+                      ? "being held"
+                      : isSelected
+                        ? "selected"
+                        : "available"
+
+                const buttonTone = occupied
+                  ? "border-border-subtle bg-surface-hover/50 text-text-disabled opacity-40"
+                  : locked
+                    ? "border-champagne/40 bg-surface-hover text-text-muted opacity-65"
+                    : disabled
+                      ? "border-border bg-surface text-text-muted opacity-45"
+                      : pending
+                        ? "animate-pulse border-champagne/50 bg-surface-elevated text-champagne opacity-75"
+                        : isSelected
+                          ? "border-champagne bg-champagne font-semibold text-background shadow-[0_0_18px_rgb(214_193_155_/28%)]"
+                          : "border-border bg-background/70 text-text-secondary hover:border-champagne/75 hover:bg-surface-hover hover:text-beige"
+
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    disabled={
+                      disabled ||
+                      unavailable ||
+                      pending ||
+                      (!isSelected && isAtLimit)
+                    }
+                    aria-label={`Seat ${id}, ${statusLabel}`}
+                    aria-pressed={isSelected}
+                    onClick={() => onSeatToggle(id)}
+                    className={`seat-control relative aspect-square rounded-md border text-[0.62rem] tabular-nums sm:rounded-lg sm:text-xs disabled:cursor-not-allowed ${buttonTone}`}
+                  >
+                    <span aria-hidden="true">{id}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ))}
       </div>
 
       <div
-        className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-xs text-text-muted"
+        className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 border-t border-border-subtle pt-5 text-xs text-text-muted"
         aria-label="Seat legend"
       >
         <span className="flex items-center gap-2">
-          <span className="h-3 w-3 border border-border" /> Available
+          <span className="h-3.5 w-3.5 rounded border border-border bg-background/70" />
+          Available
         </span>
         <span className="flex items-center gap-2">
-          <span className="h-3 w-3 border border-champagne bg-champagne" />
+          <span className="h-3.5 w-3.5 rounded border border-champagne bg-champagne" />
           Selected
         </span>
         <span className="flex items-center gap-2">
-          <span className="h-3 w-3 border border-border-subtle bg-surface-hover opacity-45" />
+          <span className="h-3.5 w-3.5 rounded border border-border-subtle bg-surface-hover/50 opacity-45" />
           Occupied
         </span>
         <span className="flex items-center gap-2">
-          <span className="h-3 w-3 border border-champagne/40 bg-surface-hover opacity-60" />
+          <span className="h-3.5 w-3.5 rounded border border-champagne/40 bg-surface-hover opacity-65" />
           Held by another guest
         </span>
       </div>

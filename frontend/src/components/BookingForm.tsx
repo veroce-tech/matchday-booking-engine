@@ -7,12 +7,14 @@ import {
   getFixtureTimingMessage,
   getFixtureTimingStatus,
 } from "../utils/fixtureTiming"
+import { CalendarIcon, MapPinIcon } from "./ui/Icons"
 import SeatingPlan from "./ui/SeatingPlan"
 
 interface SeatSocketServerEvents {
   "seat:locked": (payload: { seatId: string; lockedBy: string }) => void
   "seat:unlocked": (payload: { seatId: string }) => void
   "seat:booked": (payload: { seatIds: string[] }) => void
+  "seat:released": (payload: { seatIds: string[] }) => void
 }
 
 interface SeatSocketClientEvents {
@@ -34,9 +36,24 @@ interface SeatSocketClientEvents {
 type SeatSocket = Socket<SeatSocketServerEvents, SeatSocketClientEvents>
 
 const categories = [
-  { id: "pitch-side", label: "Pitch-side", priceCents: 10 },
-  { id: "lower-tier", label: "Lower tier", priceCents: 8 },
-  { id: "upper-tier", label: "Upper tier", priceCents: 5 },
+  {
+    id: "pitch-side",
+    label: "Pitch-side",
+    detail: "Front-row proximity along the touchline.",
+    priceCents: 10,
+  },
+  {
+    id: "lower-tier",
+    label: "Lower tier",
+    detail: "Balanced tactical view across the pitch.",
+    priceCents: 8,
+  },
+  {
+    id: "upper-tier",
+    label: "Upper tier",
+    detail: "Elevated panoramic perspective of the match.",
+    priceCents: 5,
+  },
 ] as const
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -50,6 +67,35 @@ const parseOccupiedSeats = (value: unknown): string[] | null => {
   )
     ? value.occupiedSeats
     : null
+}
+
+const getApiErrorMessage = (value: unknown, fallback: string): string => {
+  if (!isRecord(value)) return fallback
+  if (typeof value.message === "string" && value.message.trim()) {
+    return value.message
+  }
+  if (isRecord(value.errors)) {
+    const fieldMessages = Object.values(value.errors)
+      .filter(
+        (messages): messages is string[] =>
+          Array.isArray(messages) &&
+          messages.every((entry) => typeof entry === "string"),
+      )
+      .flat()
+    if (fieldMessages.length > 0) return fieldMessages.join(" ")
+  }
+  return fallback
+}
+
+const createIdempotencyKey = (): string => {
+  if (typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID()
+  }
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
 const formatPrice = (cents: number) =>
@@ -79,28 +125,48 @@ export default function BookingForm() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const now = useCurrentTime()
-  const selectedFixtureKey = searchParams.get("fixture") ?? ""
+
+  const fixtureOptions = (fixtures ?? []).map((fixture, index) => ({
+    key: getFixtureKey(fixture, index),
+    label: getFixtureLabel(fixture),
+    fixture,
+  }))
+
+  const rawFixtureParam = searchParams.get("fixture") ?? ""
+  const activeFixtureKey = fixtureOptions.some(
+    (option) => option.key === rawFixtureParam,
+  )
+    ? rawFixtureParam
+    : (fixtureOptions[0]?.key ?? "")
+
+  const selectedFixtureOption = fixtureOptions.find(
+    (option) => option.key === activeFixtureKey,
+  )
+  const selectedFixtureId = selectedFixtureOption?.fixture._id
+  const fixtureTimingStatus = selectedFixtureOption
+    ? getFixtureTimingStatus(selectedFixtureOption.fixture, now)
+    : "unavailable"
+  const canBookSelectedFixture = fixtureTimingStatus === "available"
+
   const [category, setCategory] = useState<(typeof categories)[number]["id"]>(
     categories[0].id,
   )
   const [seatSelection, setSeatSelection] = useState<{
     fixtureKey: string
     seats: string[]
-  }>({ fixtureKey: selectedFixtureKey, seats: [] })
+  }>({ fixtureKey: activeFixtureKey, seats: [] })
   const selectedSeats =
-    seatSelection.fixtureKey === selectedFixtureKey
-      ? seatSelection.seats
-      : []
+    seatSelection.fixtureKey === activeFixtureKey ? seatSelection.seats : []
+
   const [reviewState, setReviewState] = useState<{
     fixtureKey: string
     message: string
   } | null>(null)
   const reviewMessage =
-    reviewState?.fixtureKey === selectedFixtureKey ? reviewState.message : ""
+    reviewState?.fixtureKey === activeFixtureKey ? reviewState.message : ""
   const setReviewMessage = (message: string) =>
-    setReviewState(
-      message ? { fixtureKey: selectedFixtureKey, message } : null,
-    )
+    setReviewState(message ? { fixtureKey: activeFixtureKey, message } : null)
+
   const [seatAvailability, setSeatAvailability] = useState<{
     fixtureId: string
     fixtureKey: string
@@ -119,57 +185,39 @@ export default function BookingForm() {
     canBook: boolean
     connected: boolean
   }>({ fixtureId: "", canBook: false, connected: false })
-  const socketRef = useRef<SeatSocket | null>(null)
-  const selectedSeatsRef = useRef(selectedSeats)
-  const idempotencyRequest = useRef<{
-    fingerprint: string
-    key: string
-  } | null>(null)
   const [seatErrorState, setSeatErrorState] = useState<{
     fixtureKey: string
     message: string
   } | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  const socketRef = useRef<SeatSocket | null>(null)
+  const selectedSeatsRef = useRef(selectedSeats)
+  const bookedDuringSnapshotRef = useRef<Set<string>>(new Set())
+  const idempotencyRequest = useRef<{
+    fingerprint: string
+    key: string
+  } | null>(null)
+
   const seatError =
-    seatErrorState?.fixtureKey === selectedFixtureKey
+    seatErrorState?.fixtureKey === activeFixtureKey
       ? seatErrorState.message
       : ""
   const setSeatError = (message: string) =>
     setSeatErrorState(
-      message ? { fixtureKey: selectedFixtureKey, message } : null,
+      message ? { fixtureKey: activeFixtureKey, message } : null,
     )
-  const [submitting, setSubmitting] = useState(false)
-  const fixtureOptions = (fixtures ?? []).map((fixture, index) => ({
-    key: getFixtureKey(fixture, index),
-    label: getFixtureLabel(fixture),
-    fixture,
-  }))
-  const selectedFixtureKeyValue = fixtureOptions.some(
-    (option) => option.key === selectedFixtureKey,
-  )
-    ? selectedFixtureKey
-    : (fixtureOptions[0]?.key ?? "")
 
-  const selectedFixtureOption = fixtureOptions.find(
-    (option) => option.key === selectedFixtureKeyValue,
-  )
-  const selectedFixtureId = selectedFixtureOption?.fixture._id
-  const fixtureTimingStatus = selectedFixtureOption
-    ? getFixtureTimingStatus(selectedFixtureOption.fixture, now)
-    : "unavailable"
-  const canBookSelectedFixture = fixtureTimingStatus === "available"
   const socketConnected =
     socketState.fixtureId === selectedFixtureId &&
     socketState.canBook === canBookSelectedFixture &&
     socketState.connected
-  const quantity = canBookSelectedFixture ? selectedSeats.length : 0
-  const selectedCategory =
-    categories.find((item) => item.id === category) ?? categories[0]
-  const ticketPriceCents = selectedCategory.priceCents
-  const totalCents = ticketPriceCents * quantity
+
   const availabilityIsCurrent =
     !!selectedFixtureId &&
     seatAvailability?.fixtureId === selectedFixtureId &&
-    seatAvailability.fixtureKey === selectedFixtureKey
+    seatAvailability.fixtureKey === activeFixtureKey
+
   const occupiedSeats = availabilityIsCurrent
     ? seatAvailability.occupiedSeats
     : []
@@ -183,104 +231,133 @@ export default function BookingForm() {
     .filter(([, lockedBy]) => lockedBy !== user?._id)
     .map(([seatId]) => seatId)
 
+  const quantity = canBookSelectedFixture ? selectedSeats.length : 0
+  const selectedCategory =
+    categories.find((item) => item.id === category) ?? categories[0]
+  const ticketPriceCents = selectedCategory.priceCents
+  const totalCents = ticketPriceCents * quantity
+
   useEffect(() => {
     selectedSeatsRef.current =
-      seatSelection.fixtureKey === selectedFixtureKey ? seatSelection.seats : []
-  }, [seatSelection, selectedFixtureKey])
+      seatSelection.fixtureKey === activeFixtureKey ? seatSelection.seats : []
+  }, [seatSelection, activeFixtureKey])
+
+  const refreshOccupiedSeats = async (
+    fixtureId: string,
+    fixtureKey: string,
+  ) => {
+    try {
+      const response = await fetch(
+        `/api/auth/fixture/${encodeURIComponent(fixtureId)}/seats`,
+        { credentials: "include" },
+      )
+      const data: unknown = await response.json()
+      const occupied = parseOccupiedSeats(data)
+      if (!response.ok || occupied === null) {
+        setSeatErrorState({
+          fixtureKey,
+          message: "We could not load seat availability.",
+        })
+        return
+      }
+
+      setSeatErrorState((current) =>
+        current?.fixtureKey === fixtureKey ? null : current,
+      )
+      setSeatAvailability({
+        fixtureId,
+        fixtureKey,
+        occupiedSeats: Array.from(
+          new Set([...occupied, ...bookedDuringSnapshotRef.current]),
+        ),
+      })
+    } catch (error) {
+      console.error("Seat availability request failed:", error)
+      setSeatErrorState({
+        fixtureKey,
+        message: "We could not refresh seat availability.",
+      })
+    }
+  }
 
   useEffect(() => {
     const fixtureId = selectedFixtureId
+    const fixtureKey = activeFixtureKey
     if (!fixtureId || !canBookSelectedFixture) return
 
     const controller = new AbortController()
-    const bookedDuringSnapshot = new Set<string>()
-    const socket: SeatSocket = io({
-      withCredentials: true,
-    })
-    socketRef.current = socket
+    bookedDuringSnapshotRef.current = new Set()
 
     const loadOccupiedSeats = async () => {
       try {
         const response = await fetch(
           `/api/auth/fixture/${encodeURIComponent(fixtureId)}/seats`,
-          {
-            credentials: "include",
-            signal: controller.signal,
-          },
+          { credentials: "include", signal: controller.signal },
         )
         const data: unknown = await response.json()
         const occupied = parseOccupiedSeats(data)
         if (!response.ok || occupied === null) {
           setSeatErrorState({
-            fixtureKey: selectedFixtureKey,
+            fixtureKey,
             message: "We could not load seat availability.",
           })
           return
         }
 
-        setSeatErrorState(null)
+        setSeatErrorState((current) =>
+          current?.fixtureKey === fixtureKey ? null : current,
+        )
         setSeatAvailability({
           fixtureId,
-          fixtureKey: selectedFixtureKey,
+          fixtureKey,
           occupiedSeats: Array.from(
-            new Set([...occupied, ...bookedDuringSnapshot]),
+            new Set([...occupied, ...bookedDuringSnapshotRef.current]),
           ),
         })
       } catch (error) {
         if (!controller.signal.aborted) {
           console.error("Seat availability request failed:", error)
           setSeatErrorState({
-            fixtureKey: selectedFixtureKey,
+            fixtureKey,
             message: "We could not refresh seat availability.",
           })
         }
       }
     }
 
+    // Fetch occupied seats immediately so selection never stalls on socket handshake.
+    void loadOccupiedSeats()
+
+    const socket: SeatSocket = io({ withCredentials: true })
+    socketRef.current = socket
+
     const lockSelectedSeat = (seatId: string) => {
       socket.emit("seat:lock", { matchId: fixtureId, seatId }, (result) => {
-        if (!result.ok) {
-          setSeatSelection((current) => ({
-            ...current,
-            seats:
-              current.fixtureKey === selectedFixtureKey
-                ? current.seats.filter(
-                    (selectedSeat) => selectedSeat !== seatId,
-                  )
-                : current.seats,
-          }))
-          setReviewState({
-            fixtureKey: selectedFixtureKey,
-            message:
-              result.message ??
-              "A selected seat is no longer available. Please choose another.",
-          })
-        }
+        if (result.ok) return
+        setSeatSelection((current) => ({
+          ...current,
+          seats:
+            current.fixtureKey === fixtureKey
+              ? current.seats.filter((selectedSeat) => selectedSeat !== seatId)
+              : current.seats,
+        }))
+        setReviewState({
+          fixtureKey,
+          message:
+            result.message ??
+            "A selected seat is no longer available. Please choose another.",
+        })
       })
     }
 
     socket.on("connect", () => {
       socket.emit("join:match", { matchId: fixtureId }, (result) => {
         if (!result.ok) {
-          setSocketState({
-            fixtureId,
-            canBook: true,
-            connected: false,
-          })
-          setSeatErrorState({
-            fixtureKey: selectedFixtureKey,
-            message:
-              result.message ?? "We could not join live seat availability.",
-          })
+          setSocketState({ fixtureId, canBook: true, connected: false })
           return
         }
 
-        setSocketState({
-          fixtureId,
-          canBook: true,
-          connected: true,
-        })
-        setSeatErrorState(null)
+        setSocketState({ fixtureId, canBook: true, connected: true })
         const owners = Object.fromEntries(
           (result.lockedSeats ?? [])
             .filter(
@@ -298,26 +375,16 @@ export default function BookingForm() {
         }
       })
     })
+
     socket.on("disconnect", () => {
-      setSocketState({
-        fixtureId,
-        canBook: true,
-        connected: false,
-      })
+      setSocketState({ fixtureId, canBook: true, connected: false })
     })
+
     socket.on("connect_error", (error) => {
-      setSocketState({
-        fixtureId,
-        canBook: true,
-        connected: false,
-      })
+      setSocketState({ fixtureId, canBook: true, connected: false })
       console.error("Live seat connection failed:", error)
-      setSeatErrorState({
-        fixtureKey: selectedFixtureKey,
-        message:
-          "Live seat availability is unavailable. Reconnect before selecting seats.",
-      })
     })
+
     socket.on("seat:locked", ({ seatId, lockedBy }) => {
       setSeatLockState((current) => ({
         fixtureId,
@@ -327,6 +394,7 @@ export default function BookingForm() {
         },
       }))
     })
+
     socket.on("seat:unlocked", ({ seatId }) => {
       setSeatLockState((current) => {
         if (current.fixtureId !== fixtureId) return current
@@ -335,8 +403,11 @@ export default function BookingForm() {
         return { fixtureId, owners: next }
       })
     })
+
     socket.on("seat:booked", ({ seatIds }) => {
-      for (const seatId of seatIds) bookedDuringSnapshot.add(seatId)
+      for (const seatId of seatIds) {
+        bookedDuringSnapshotRef.current.add(seatId)
+      }
       setSeatAvailability((current) =>
         current?.fixtureId === fixtureId
           ? {
@@ -356,10 +427,26 @@ export default function BookingForm() {
       setSeatSelection((current) => ({
         ...current,
         seats:
-          current.fixtureKey === selectedFixtureKey
+          current.fixtureKey === fixtureKey
             ? current.seats.filter((seatId) => !seatIds.includes(seatId))
             : current.seats,
       }))
+    })
+
+    socket.on("seat:released", ({ seatIds }) => {
+      for (const seatId of seatIds) {
+        bookedDuringSnapshotRef.current.delete(seatId)
+      }
+      setSeatAvailability((current) =>
+        current?.fixtureId === fixtureId
+          ? {
+              ...current,
+              occupiedSeats: current.occupiedSeats.filter(
+                (seatId) => !seatIds.includes(seatId),
+              ),
+            }
+          : current,
+      )
     })
 
     const renewalTimer = window.setInterval(() => {
@@ -375,23 +462,32 @@ export default function BookingForm() {
       socket.disconnect()
       if (socketRef.current === socket) socketRef.current = null
     }
-  }, [canBookSelectedFixture, selectedFixtureId, selectedFixtureKey])
+  }, [canBookSelectedFixture, selectedFixtureId, activeFixtureKey])
+
+  const clearSelection = () => {
+    const socket = socketRef.current
+    if (socket?.connected && selectedFixtureId) {
+      for (const seatId of selectedSeats) {
+        socket.emit("seat:unlock", { matchId: selectedFixtureId, seatId })
+      }
+    }
+    setSeatSelection({ fixtureKey: activeFixtureKey, seats: [] })
+    setReviewMessage("")
+  }
 
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     setReviewMessage("")
     setSeatError("")
 
-    if (!selectedFixtureOption) {
+    if (!selectedFixtureOption || !selectedFixtureId) {
       setReviewMessage("Please select a match to continue.")
       return
     }
-
     if (!canBookSelectedFixture) {
       setReviewMessage(getFixtureTimingMessage(fixtureTimingStatus))
       return
     }
-
     if (quantity === 0) {
       setReviewMessage(
         "Select at least one available seat to continue with your reservation.",
@@ -400,10 +496,6 @@ export default function BookingForm() {
     }
     if (!availabilityIsCurrent) {
       setSeatError("Please wait while we confirm seat availability.")
-      return
-    }
-    if (!socketConnected) {
-      setSeatError("Reconnect to live seat availability before reserving.")
       return
     }
     if (
@@ -422,7 +514,7 @@ export default function BookingForm() {
     setSubmitting(true)
     try {
       const requestBody = {
-        fixtureId: selectedFixtureOption.fixture._id,
+        fixtureId: selectedFixtureId,
         category,
         seats: selectedSeats,
       }
@@ -434,9 +526,10 @@ export default function BookingForm() {
       if (idempotencyRequest.current?.fingerprint !== fingerprint) {
         idempotencyRequest.current = {
           fingerprint,
-          key: crypto.randomUUID(),
+          key: createIdempotencyKey(),
         }
       }
+
       const response = await fetch("/api/auth/booking", {
         method: "POST",
         headers: {
@@ -448,14 +541,18 @@ export default function BookingForm() {
       })
       const data: unknown = await response.json()
       if (!response.ok) {
-        const record = isRecord(data) ? data : null
+        if (response.status === 409) {
+          void refreshOccupiedSeats(selectedFixtureId, activeFixtureKey)
+        }
         setReviewMessage(
-          typeof record?.message === "string" && record.message.trim()
-            ? record.message
-            : "We could not complete your reservation. Please try again shortly.",
+          getApiErrorMessage(
+            data,
+            "We could not complete your reservation. Please try again shortly.",
+          ),
         )
         return
       }
+
       navigate("/payment/success", {
         state: { booking: data, fixture: selectedFixtureOption.fixture },
       })
@@ -470,20 +567,39 @@ export default function BookingForm() {
   }
 
   const toggleSeat = (seat: string) => {
-    const socket = socketRef.current
-    if (!socket?.connected || !selectedFixtureId) {
-      setSeatError("Reconnect to live seat availability before selecting seats.")
+    if (!selectedFixtureId || !availabilityIsCurrent) {
+      setSeatError("Please wait while we confirm seat availability.")
       return
     }
 
     if (selectedSeats.includes(seat)) {
       setSeatSelection((current) => ({
-        ...current,
+        fixtureKey: activeFixtureKey,
         seats: current.seats.filter((selectedSeat) => selectedSeat !== seat),
       }))
-      socket.emit("seat:unlock", {
-        matchId: selectedFixtureId,
-        seatId: seat,
+      const socket = socketRef.current
+      if (socket?.connected) {
+        socket.emit("seat:unlock", {
+          matchId: selectedFixtureId,
+          seatId: seat,
+        })
+      }
+      setReviewMessage("")
+      return
+    }
+
+    const socket = socketRef.current
+    if (!socket?.connected) {
+      setSeatSelection((current) => {
+        const currentSeats =
+          current.fixtureKey === activeFixtureKey ? current.seats : []
+        if (currentSeats.includes(seat) || currentSeats.length >= 6) {
+          return { fixtureKey: activeFixtureKey, seats: currentSeats }
+        }
+        return {
+          fixtureKey: activeFixtureKey,
+          seats: [...currentSeats, seat],
+        }
       })
       setReviewMessage("")
       return
@@ -517,12 +633,12 @@ export default function BookingForm() {
 
         setSeatSelection((current) => {
           const currentSeats =
-            current.fixtureKey === selectedFixtureKey ? current.seats : []
+            current.fixtureKey === activeFixtureKey ? current.seats : []
           if (currentSeats.includes(seat) || currentSeats.length >= 6) {
-            return { fixtureKey: selectedFixtureKey, seats: currentSeats }
+            return { fixtureKey: activeFixtureKey, seats: currentSeats }
           }
           return {
-            fixtureKey: selectedFixtureKey,
+            fixtureKey: activeFixtureKey,
             seats: [...currentSeats, seat],
           }
         })
@@ -533,195 +649,285 @@ export default function BookingForm() {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.85fr)] lg:gap-16">
-        <section>
+      <header className="flex flex-wrap items-end justify-between gap-6 border-b border-border-subtle pb-8">
+        <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne">
-            Your matchday
+            Matchday concierge · Seat reservation
           </p>
-          <h1 className="mt-4 font-display text-4xl font-semibold tracking-normal text-beige sm:text-5xl">
+          <h1 className="mt-3 font-display text-4xl font-semibold text-beige sm:text-5xl">
             Choose your view of the game.
           </h1>
-          <p className="mt-4 max-w-xl text-base leading-7 text-text-muted">
-            Select a fixture, seating tier, and seats to review the full price
-            before confirming your reservation.
+          <p className="mt-4 text-sm leading-7 text-text-muted sm:text-base">
+            Select a fixture, seating tier, and up to six seats to review your
+            full reservation summary before confirming.
           </p>
+        </div>
 
-          <form
-            onSubmit={handleSubmit}
-            className="luxury-card mt-9 space-y-6 p-5 sm:p-7"
-          >
-            <div>
+        {canBookSelectedFixture && selectedFixtureId && (
+          <div className="inline-flex items-center gap-2.5 rounded-full border border-border bg-surface/80 px-4 py-2 text-xs text-text-secondary">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                socketConnected
+                  ? "bg-success shadow-[0_0_10px_var(--color-success)]"
+                  : "animate-pulse bg-champagne"
+              }`}
+            />
+            {socketConnected
+              ? "Live seat holds active"
+              : "Syncing live seat holds"}
+          </div>
+        )}
+      </header>
+
+      <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(19rem,0.8fr)] lg:gap-12">
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <section className="luxury-card p-5 sm:p-7">
+            <div className="flex items-center justify-between gap-4">
               <label
                 htmlFor="fixture"
-                className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-text-secondary"
+                className="text-xs font-semibold uppercase tracking-[0.16em] text-champagne"
               >
-                Match
+                01 · Select fixture
               </label>
-              <select
-                id="fixture"
-                value={selectedFixtureKeyValue}
-                onChange={(event) => {
-                  setSearchParams(
-                    { fixture: event.target.value },
-                    { replace: true },
-                  )
-                  setSeatSelection({
-                    fixtureKey: event.target.value,
-                    seats: [],
-                  })
-                  setSeatError("")
-                  setReviewMessage("")
-                }}
-                disabled={loadingFixtures || fixtureOptions.length === 0}
-                className="min-h-12 w-full rounded-xl border border-border bg-background px-4 text-sm text-beige outline-none transition-colors focus:border-champagne focus:ring-4 focus:ring-champagne/10 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {loadingFixtures ? (
-                  <option value="">Loading matches...</option>
-                ) : fixtures === null ? (
-                  <option value="">Matches unavailable</option>
-                ) : fixtureOptions.length === 0 ? (
-                  <option value="">No matches available</option>
-                ) : (
-                  fixtureOptions.map((option) => (
-                    <option key={option.key} value={option.key}>
-                      {option.label}
-                    </option>
-                  ))
-                )}
-              </select>
-              {!loadingFixtures && fixtures === null && (
-                <p className="mt-2 text-sm text-text-muted" role="status">
-                  Match details are temporarily unavailable. Please check back
-                  shortly.
-                </p>
-              )}
-              {!loadingFixtures && fixtures?.length === 0 && (
-                <p className="mt-2 text-sm text-text-muted">
-                  No matches are on the schedule at this time.
-                </p>
+              {selectedFixtureOption && (
+                <span className="text-xs text-text-muted">
+                  {formatFixtureDate(selectedFixtureOption.fixture.date)} ·{" "}
+                  {selectedFixtureOption.fixture.time} UTC
+                </span>
               )}
             </div>
 
-            {canBookSelectedFixture && (
-              <>
-                <fieldset>
-                  <legend className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-text-secondary">
-                    Seating tier
-                  </legend>
-                  <div className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border">
-                    {categories.map((item) => (
+            <select
+              id="fixture"
+              value={activeFixtureKey}
+              onChange={(event) => {
+                setSearchParams(
+                  { fixture: event.target.value },
+                  { replace: true },
+                )
+                setSeatSelection({
+                  fixtureKey: event.target.value,
+                  seats: [],
+                })
+                setSeatError("")
+                setReviewMessage("")
+              }}
+              disabled={loadingFixtures || fixtureOptions.length === 0}
+              className="luxury-input mt-3 min-h-12"
+            >
+              {loadingFixtures ? (
+                <option value="">Loading matches...</option>
+              ) : fixtures === null ? (
+                <option value="">Matches unavailable</option>
+              ) : fixtureOptions.length === 0 ? (
+                <option value="">No matches available</option>
+              ) : (
+                fixtureOptions.map((option) => (
+                  <option key={option.key} value={option.key}>
+                    {option.label}
+                  </option>
+                ))
+              )}
+            </select>
+
+            {selectedFixtureOption && (
+              <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t border-border-subtle pt-4 text-xs text-text-secondary">
+                <span className="inline-flex items-center gap-1.5">
+                  <CalendarIcon className="h-3.5 w-3.5 text-champagne" />
+                  {formatFixtureDate(selectedFixtureOption.fixture.date)} at{" "}
+                  {selectedFixtureOption.fixture.time}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPinIcon className="h-3.5 w-3.5 text-champagne" />
+                  {selectedFixtureOption.fixture.venue}
+                </span>
+              </div>
+            )}
+
+            {!loadingFixtures && fixtures === null && (
+              <p className="mt-3 text-sm text-text-muted" role="status">
+                Match details are temporarily unavailable. Please check back
+                shortly.
+              </p>
+            )}
+            {!loadingFixtures && fixtures?.length === 0 && (
+              <p className="mt-3 text-sm text-text-muted">
+                No matches are on the schedule at this time.
+              </p>
+            )}
+          </section>
+
+          {canBookSelectedFixture && (
+            <>
+              <fieldset className="luxury-card p-5 sm:p-7">
+                <legend className="text-xs font-semibold uppercase tracking-[0.16em] text-champagne">
+                  02 · Seating tier
+                </legend>
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                  {categories.map((item) => {
+                    const selected = category === item.id
+                    return (
                       <label
-                        key={item.label}
-                        className="flex min-h-14 cursor-pointer items-center justify-between gap-4 px-4 py-3 text-sm transition-colors hover:bg-surface-hover hover:text-beige"
+                        key={item.id}
+                        className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-4 transition-all ${
+                          selected
+                            ? "border-champagne bg-champagne/10 shadow-[0_0_0_1px_var(--color-champagne)]"
+                            : "border-border bg-background/55 hover:border-border-strong hover:bg-surface-hover/50"
+                        }`}
                       >
-                        <span className="flex items-center gap-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-sm font-semibold text-beige">
+                            {item.label}
+                          </span>
                           <input
                             type="radio"
                             name="category"
                             value={item.id}
-                              checked={category === item.id}
+                            checked={selected}
                             onChange={() => {
                               setCategory(item.id)
                               setReviewMessage("")
                             }}
-                            className="accent-champagne"
+                            className="mt-0.5 accent-champagne"
                           />
-                          <span className="text-beige">{item.label}</span>
-                        </span>
-                        <span className="tabular-nums text-text-secondary">
+                        </div>
+                        <p className="mt-2 text-xs leading-5 text-text-muted">
+                          {item.detail}
+                        </p>
+                        <p className="mt-4 font-display text-lg font-semibold tabular-nums text-champagne">
                           {formatPrice(item.priceCents)}{" "}
-                          <span className="text-text-muted">/ seat</span>
-                        </span>
+                          <span className="font-sans text-xs font-normal text-text-muted">
+                            / seat
+                          </span>
+                        </p>
                       </label>
-                    ))}
-                  </div>
-                </fieldset>
+                    )
+                  })}
+                </div>
+              </fieldset>
 
-                <SeatingPlan
-                  selectedSeats={selectedSeats}
-                  occupiedSeats={occupiedSeats}
-                  lockedSeats={lockedSeats}
-                  pendingSeats={pendingSeats}
-                  disabled={!availabilityIsCurrent || !socketConnected}
-                  maxSeats={6}
-                  onSeatToggle={toggleSeat}
-                />
-                {selectedFixtureId &&
-                  (!availabilityIsCurrent || !socketConnected) &&
-                  !seatError && (
-                  <p className="text-sm text-text-muted" role="status">
-                    {!socketConnected
-                      ? "Connecting to live seat availability..."
-                      : "Checking seat availability..."}
-                  </p>
-                  )}
-                {seatError && (
-                  <p role="alert" className="text-sm text-champagne">
-                    {seatError}
-                  </p>
-                )}
+              <SeatingPlan
+                selectedSeats={selectedSeats}
+                occupiedSeats={occupiedSeats}
+                lockedSeats={lockedSeats}
+                pendingSeats={pendingSeats}
+                disabled={!availabilityIsCurrent}
+                maxSeats={6}
+                onSeatToggle={toggleSeat}
+                onClearSelection={clearSelection}
+              />
 
+              {selectedFixtureId && !availabilityIsCurrent && !seatError && (
+                <p className="text-sm text-text-muted" role="status">
+                  Checking seat availability...
+                </p>
+              )}
+              {seatError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-error/40 bg-surface-elevated px-4 py-3 text-sm text-beige"
+                >
+                  {seatError}
+                </div>
+              )}
+              {reviewMessage && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-champagne/40 bg-surface-elevated px-4 py-3 text-sm text-champagne"
+                >
+                  {reviewMessage}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+                <p className="text-xs text-text-muted">
+                  No online payment is collected. Reservations hold your seats
+                  immediately.
+                </p>
                 <button
                   type="submit"
                   disabled={!selectedFixtureOption || submitting}
-                  className="luxury-button luxury-button-primary disabled:cursor-not-allowed disabled:opacity-50"
+                  className="luxury-button luxury-button-primary px-7"
                 >
                   {submitting
                     ? "Confirming reservation..."
                     : "Confirm reservation"}{" "}
                   <span aria-hidden="true">↗</span>
                 </button>
-              </>
-            )}
-            {selectedFixtureOption && !canBookSelectedFixture && (
-              <p className="text-sm leading-6 text-champagne" role="status">
-                {getFixtureTimingMessage(fixtureTimingStatus)}
-              </p>
-            )}
-            {reviewMessage && (
-              <p role="status" className="text-sm leading-6 text-champagne">
-                {reviewMessage}
-              </p>
-            )}
-          </form>
-        </section>
+              </div>
+            </>
+          )}
+
+          {selectedFixtureOption && !canBookSelectedFixture && (
+            <div
+              className="luxury-card border-champagne/30 p-6 text-sm leading-6 text-champagne"
+              role="status"
+            >
+              {getFixtureTimingMessage(fixtureTimingStatus)}
+            </div>
+          )}
+        </form>
 
         <aside className="luxury-card h-fit p-6 sm:p-8 lg:sticky lg:top-28">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-champagne">
             Reservation summary
           </p>
-          <h2 className="mt-4 font-display text-2xl font-semibold tracking-normal text-beige">
+          <h2 className="mt-3 font-display text-2xl font-semibold tracking-normal text-beige">
             {selectedFixtureOption
               ? `${selectedFixtureOption.fixture.home} vs ${selectedFixtureOption.fixture.away}`
               : "Select a match"}
           </h2>
-          <p className="mt-2 text-sm text-text-muted">
-            {selectedCategory.label} · {quantity}{" "}
-            {quantity === 1 ? "seat" : "seats"}
-          </p>
-          <p className="mt-3 text-xs leading-5 text-text-muted">
+          <p className="mt-2 text-xs leading-5 text-text-muted">
             {selectedFixtureOption
               ? `${selectedFixtureOption.fixture.competition} · ${formatFixtureDate(selectedFixtureOption.fixture.date)} · ${selectedFixtureOption.fixture.time} · ${selectedFixtureOption.fixture.venue}`
               : loadingFixtures
                 ? "Loading match details..."
-                : "Match details will appear here once you select a match."}
-          </p>
-          {selectedFixtureOption && (
-            <p className="mt-2 text-xs leading-5 text-champagne" role="status">
-              {getFixtureTimingMessage(fixtureTimingStatus)}
-            </p>
-          )}
-          <p className="mt-3 text-xs leading-5 text-text-muted">
-            {quantity > 0
-              ? `Selected seats: ${selectedSeats.join(", ")}`
-              : "No seats selected"}
+                : "Match details will appear once you select a fixture."}
           </p>
 
-          <dl className="mt-8 space-y-4 border-t border-border-subtle pt-5 text-sm">
+          {selectedFixtureOption && (
+            <span className="mt-4 inline-flex rounded-full border border-champagne/30 bg-champagne/10 px-3 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-champagne">
+              {getFixtureTimingMessage(fixtureTimingStatus)}
+            </span>
+          )}
+
+          <div className="mt-6 border-t border-border-subtle pt-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-text-muted">
+              Selected seats ({quantity} / 6)
+            </p>
+            {quantity > 0 ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {selectedSeats.map((seatId) => (
+                  <span
+                    key={seatId}
+                    className="rounded-lg border border-champagne/40 bg-champagne/12 px-2.5 py-1 text-xs font-semibold tabular-nums text-champagne"
+                  >
+                    {seatId}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-2 text-xs text-text-muted">
+                Choose seats on the stadium map to build your pass.
+              </p>
+            )}
+          </div>
+
+          <dl className="mt-6 space-y-3 border-t border-border-subtle pt-5 text-sm">
             <div className="flex justify-between gap-4">
-              <dt className="text-text-muted">Seat estimate</dt>
+              <dt className="text-text-muted">Seating tier</dt>
+              <dd className="font-medium text-beige">{selectedCategory.label}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-text-muted">Price per seat</dt>
               <dd className="tabular-nums text-beige">
-                {formatPrice(totalCents)}
+                {formatPrice(ticketPriceCents)}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-text-muted">Quantity</dt>
+              <dd className="tabular-nums text-beige">
+                {quantity} {quantity === 1 ? "seat" : "seats"}
               </dd>
             </div>
             <div className="flex justify-between gap-4 border-t border-border pt-4 text-base font-semibold">
@@ -731,9 +937,10 @@ export default function BookingForm() {
               </dd>
             </div>
           </dl>
+
           <p className="mt-5 text-xs leading-5 text-text-muted">
-            No payment is collected at this time. Confirming this reservation
-            holds the selected seats for your account.
+            No payment is collected online. Confirming reserves these seats for
+            your account until kickoff.
           </p>
         </aside>
       </div>

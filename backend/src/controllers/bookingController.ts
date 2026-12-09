@@ -7,6 +7,7 @@ import { Fixture, type IFixture } from "../models/Fixtures.js"
 import {
   claimSeatLocksForBooking,
   publishSeatsBooked,
+  publishSeatsReleased,
   releaseBookingClaims,
 } from "../realtime/seatReservations.js"
 import { CATEGORY_PRICES } from "../utils/bookingPricing.js"
@@ -490,6 +491,9 @@ export const cancelBooking = async (req: Request, res: Response) => {
     }
 
     const booking = result.booking
+    if (result.kind === "cancelled") {
+      publishSeatsReleased(booking.fixture.toString(), booking.seats)
+    }
     return res.status(200).json({
       message:
         result.kind === "already-cancelled"

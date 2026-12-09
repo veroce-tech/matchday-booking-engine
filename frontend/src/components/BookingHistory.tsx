@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
+import { CalendarIcon, MapPinIcon } from "./ui/Icons"
 
 interface ReservationFixture {
   competition: string
@@ -142,7 +143,7 @@ const formatDate = (value: string) =>
 const formatCategory = (category: string) =>
   category
     .split("-")
-    .map((word) => `${word[0]?.toUpperCase()}${word.slice(1)}`)
+    .map((word) => `${word[0]?.toUpperCase() ?? ""}${word.slice(1)}`)
     .join(" ")
 
 export default function BookingHistory() {
@@ -201,28 +202,42 @@ export default function BookingHistory() {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
-      <header className="mb-9 max-w-3xl">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne">
-          Your account
-        </p>
-        <h1 className="mt-3 font-display text-4xl font-semibold text-beige sm:text-5xl">
-          Reservation history
-        </h1>
-        <p className="mt-4 text-sm leading-7 text-text-muted sm:text-base">
-          Review reservation status, match details, seats, and totals.
-        </p>
+      <header className="mb-9 flex flex-wrap items-end justify-between gap-4 border-b border-border-subtle pb-8">
+        <div className="max-w-2xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne">
+            Your account
+          </p>
+          <h1 className="mt-3 font-display text-4xl font-semibold text-beige sm:text-5xl">
+            Reservation history
+          </h1>
+          <p className="mt-4 text-sm leading-7 text-text-muted sm:text-base">
+            Review confirmed and cancelled reservations, seat allocations, and
+            matchday totals.
+          </p>
+        </div>
+        {!loading && history && history.totalReservations > 0 && (
+          <div className="luxury-card px-4 py-3 text-left" role="status">
+            <p className="text-[0.65rem] uppercase tracking-[0.16em] text-text-muted">
+              Total reservations
+            </p>
+            <p className="mt-0.5 font-display text-xl font-semibold tabular-nums text-champagne">
+              {history.totalReservations}
+            </p>
+          </div>
+        )}
       </header>
 
       {loading ? (
-        <p className="py-8 text-sm text-text-muted" role="status">
+        <div className="luxury-card flex items-center gap-3 p-6 text-sm text-text-muted" role="status">
+          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-champagne" />
           Loading your reservations…
-        </p>
+        </div>
       ) : error ? (
-        <p className="py-8 text-sm text-champagne" role="alert">
+        <div className="luxury-card p-7 text-sm text-champagne" role="alert">
           {error}
-        </p>
+        </div>
       ) : history?.totalReservations === 0 ? (
-        <section className="luxury-card max-w-3xl p-7 sm:p-9">
+        <section className="luxury-card max-w-2xl p-7 sm:p-9">
           <h2 className="font-display text-2xl font-semibold text-beige">
             No reservations yet
           </h2>
@@ -234,20 +249,16 @@ export default function BookingHistory() {
             to="/fixtures"
             className="luxury-button luxury-button-primary mt-6"
           >
-            Browse fixtures
+            Browse fixtures <span aria-hidden="true">↗</span>
           </Link>
         </section>
       ) : (
         <>
-          <p className="mb-4 text-sm text-text-muted" role="status">
-            {history?.totalReservations}{" "}
-            {history?.totalReservations === 1 ? "reservation" : "reservations"}
-          </p>
           <div className="space-y-4">
             {history?.reservations.map((reservation) => (
               <article
                 key={reservation._id}
-                className="luxury-card grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto]"
+                className="luxury-card luxury-card-interactive grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto]"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-3">
@@ -257,23 +268,39 @@ export default function BookingHistory() {
                         : "Fixture details unavailable"}
                     </h2>
                     <span
-                      className={`rounded-full border px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.14em] ${
+                      className={`rounded-full border px-3 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.14em] ${
                         reservation.status === "confirmed"
-                          ? "border-champagne/30 text-champagne"
+                          ? "border-success/40 bg-success/10 text-success"
                           : "border-border text-text-muted"
                       }`}
                     >
                       {reservation.status}
                     </span>
                   </div>
-                  <p className="mt-2 text-sm text-text-muted">
-                    {reservation.fixture
-                      ? `${reservation.fixture.competition} · ${formatDate(reservation.fixture.date)} · ${reservation.fixture.time} · ${reservation.fixture.venue}`
-                      : "The fixture associated with this reservation is no longer available."}
-                  </p>
+
+                  {reservation.fixture ? (
+                    <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-text-muted">
+                      <span>{reservation.fixture.competition}</span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <CalendarIcon className="h-3.5 w-3.5 text-champagne" />
+                        {formatDate(reservation.fixture.date)} ·{" "}
+                        {reservation.fixture.time}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <MapPinIcon className="h-3.5 w-3.5 text-champagne" />
+                        {reservation.fixture.venue}
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-xs text-text-muted">
+                      The fixture associated with this reservation is no longer
+                      available.
+                    </p>
+                  )}
+
                   <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-3">
                     <div>
-                      <dt className="text-xs uppercase tracking-[0.12em] text-text-muted">
+                      <dt className="text-[0.65rem] uppercase tracking-[0.14em] text-text-muted">
                         Seating tier
                       </dt>
                       <dd className="mt-1 font-medium text-beige">
@@ -281,15 +308,22 @@ export default function BookingHistory() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs uppercase tracking-[0.12em] text-text-muted">
+                      <dt className="text-[0.65rem] uppercase tracking-[0.14em] text-text-muted">
                         Seats
                       </dt>
-                      <dd className="mt-1 font-medium text-beige">
-                        {reservation.seats.join(", ")}
+                      <dd className="mt-1.5 flex flex-wrap gap-1.5">
+                        {reservation.seats.map((seat) => (
+                          <span
+                            key={seat}
+                            className="rounded-md border border-champagne/30 bg-champagne/10 px-2 py-0.5 text-xs font-medium tabular-nums text-champagne"
+                          >
+                            {seat}
+                          </span>
+                        ))}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs uppercase tracking-[0.12em] text-text-muted">
+                      <dt className="text-[0.65rem] uppercase tracking-[0.14em] text-text-muted">
                         Reserved on
                       </dt>
                       <dd className="mt-1 font-medium text-beige">
@@ -297,23 +331,27 @@ export default function BookingHistory() {
                       </dd>
                     </div>
                   </dl>
+
                   <Link
                     to={`/history/${encodeURIComponent(reservation._id)}`}
-                    className="mt-5 inline-flex rounded-lg text-sm font-semibold text-champagne hover:text-beige hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne"
+                    className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-champagne transition-colors hover:text-beige hover:underline"
                   >
-                    View reservation details
+                    View reservation details <span aria-hidden="true">→</span>
                   </Link>
                 </div>
-                <div className="border-t border-border-subtle pt-4 text-left lg:min-w-36 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0 lg:text-right">
-                  <p className="text-xs uppercase tracking-[0.12em] text-text-muted">
-                    Total
-                  </p>
-                  <p className="mt-1 font-display text-2xl font-semibold text-champagne">
-                    {formatPrice(reservation.totalCents)}
-                  </p>
-                  <p className="mt-1 text-xs text-text-muted">
-                    {formatPrice(reservation.unitPriceCents)} per seat
-                  </p>
+
+                <div className="flex flex-col justify-between border-t border-border-subtle pt-4 text-left lg:min-w-40 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0 lg:text-right">
+                  <div>
+                    <p className="text-[0.65rem] uppercase tracking-[0.14em] text-text-muted">
+                      Total
+                    </p>
+                    <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-champagne">
+                      {formatPrice(reservation.totalCents)}
+                    </p>
+                    <p className="mt-1 text-xs text-text-muted">
+                      {formatPrice(reservation.unitPriceCents)} per seat
+                    </p>
+                  </div>
                 </div>
               </article>
             ))}
@@ -328,7 +366,7 @@ export default function BookingHistory() {
                 type="button"
                 disabled={page <= 1 || loading}
                 onClick={() => setPage((current) => Math.max(1, current - 1))}
-                className="luxury-button luxury-button-secondary disabled:cursor-not-allowed disabled:opacity-50"
+                className="luxury-button luxury-button-secondary"
               >
                 Previous
               </button>
@@ -339,7 +377,7 @@ export default function BookingHistory() {
                 type="button"
                 disabled={page >= (history?.totalPages ?? 1) || loading}
                 onClick={() => setPage((current) => current + 1)}
-                className="luxury-button luxury-button-secondary disabled:cursor-not-allowed disabled:opacity-50"
+                className="luxury-button luxury-button-secondary"
               >
                 Next
               </button>

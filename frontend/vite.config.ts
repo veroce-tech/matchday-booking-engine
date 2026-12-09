@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => {
         },
         "/socket.io": {
           target: backendTarget,
+          changeOrigin: true,
           ws: true,
         },
       },

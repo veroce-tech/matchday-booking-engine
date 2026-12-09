@@ -1,15 +1,52 @@
-import { useState } from "react"
-import { NavLink } from "react-router-dom"
-import account_logo from "../assets/account_symbol.svg"
+import { useEffect, useRef, useState } from "react"
+import { NavLink, useLocation } from "react-router-dom"
+import accountLogo from "../assets/account_symbol.svg"
 import logo from "../assets/football_logo.svg"
 import { useAuth } from "../context/AuthContext"
 import ConfirmDialog from "./ConfirmDialog"
 
+const navItems = [
+  { to: "/dashboard", label: "Discover" },
+  { to: "/fixtures", label: "Fixtures" },
+  { to: "/booking/form", label: "Reserve" },
+  { to: "/guideline", label: "Experience" },
+  { to: "/faq", label: "Guest services" },
+] as const
+
 export default function NavBar() {
   const { user, loading, logout } = useAuth()
+  const location = useLocation()
   const [logoutError, setLogoutError] = useState("")
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const [openMenuRoute, setOpenMenuRoute] = useState<string | null>(null)
+  const headerRef = useRef<HTMLElement>(null)
+
+  const currentRoute = `${location.pathname}${location.search}`
+  const menuOpen = openMenuRoute === currentRoute
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        headerRef.current &&
+        event.target instanceof Node &&
+        !headerRef.current.contains(event.target)
+      ) {
+        setOpenMenuRoute(null)
+      }
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenMenuRoute(null)
+    }
+
+    document.addEventListener("mousedown", handlePointerDown)
+    document.addEventListener("keydown", handleKeyDown)
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown)
+      document.removeEventListener("keydown", handleKeyDown)
+    }
+  }, [menuOpen])
 
   const handleLogout = async () => {
     setLogoutError("")
@@ -17,6 +54,7 @@ export default function NavBar() {
     try {
       await logout()
       setShowSignOutConfirm(false)
+      setOpenMenuRoute(null)
     } catch (error) {
       console.error("Sign-out failed:", error)
       setLogoutError("We could not sign you out. Please try again.")
@@ -26,123 +64,84 @@ export default function NavBar() {
   }
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
-    `relative px-2.5 py-1.5 text-sm font-medium transition-colors after:absolute after:bottom-0 after:left-2.5 after:h-px after:w-[calc(100%-1.25rem)] after:origin-center after:scale-x-0 after:bg-champagne after:transition-transform after:duration-300 hover:text-beige hover:after:scale-x-100 ${
-      isActive ? "text-beige after:scale-x-100" : "text-muted"
+    `relative shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium tracking-[0.02em] transition-all sm:text-sm ${
+      isActive
+        ? "bg-champagne/14 text-beige shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-champagne)_38%,transparent)]"
+        : "text-muted hover:bg-surface/80 hover:text-beige"
     }`
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border-subtle bg-background/85 px-3 shadow-[0_8px_32px_rgb(0_0_0_/16%)] backdrop-blur-xl sm:px-5 lg:px-8">
-      <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 py-1.5 sm:min-h-18 sm:grid-cols-[1fr_auto_1fr] sm:py-0">
-        <NavLink to="/dashboard" className="flex w-fit items-center gap-3">
-          <span className="luxury-brand-mark flex h-10 w-10 items-center justify-center rounded-md border border-champagne/40 bg-surface shadow-[inset_0_1px_0_rgb(242_235_221_/5%)]">
-            <img src={logo} alt="" className="h-6 w-auto" />
-          </span>
-          <span className="hidden sm:block">
-            <span className="block font-display text-sm font-semibold tracking-[0.08em] text-beige">
-              VELOCE PITCH
+    <header
+      ref={headerRef}
+      className="sticky top-0 z-30 border-b border-border-subtle bg-background/85 px-4 shadow-[0_12px_36px_rgb(0_0_0_/22%)] backdrop-blur-xl sm:px-6 lg:px-10"
+    >
+      <div className="mx-auto flex max-w-7xl flex-col gap-2 py-2.5 lg:flex-row lg:items-center lg:justify-between lg:py-3">
+        <div className="flex items-center justify-between gap-4">
+          <NavLink to="/dashboard" className="flex w-fit items-center gap-3">
+            <span className="luxury-brand-mark flex h-10 w-10 items-center justify-center rounded-xl border border-champagne/40 bg-surface shadow-[inset_0_1px_0_rgb(242_235_221_/6%)]">
+              <img src={logo} alt="" className="h-5 w-auto" />
             </span>
-            <span className="mt-0.5 block text-[0.6rem] uppercase tracking-[0.2em] text-muted">
-              MATCHDAY RESERVATIONS
+            <span>
+              <span className="block font-display text-sm font-semibold tracking-[0.1em] text-beige">
+                VELOCE PITCH
+              </span>
+              <span className="block text-[0.6rem] uppercase tracking-[0.2em] text-muted">
+                Matchday reservations
+              </span>
             </span>
-          </span>
-        </NavLink>
+          </NavLink>
+
+          <div className="flex items-center gap-2 lg:hidden">
+            <AccountControl
+              user={user}
+              loading={loading}
+              menuOpen={menuOpen}
+              onToggleMenu={() =>
+                setOpenMenuRoute((current) =>
+                  current === currentRoute ? null : currentRoute,
+                )
+              }
+              onCloseMenu={() => setOpenMenuRoute(null)}
+              logoutError={logoutError}
+              onRequestSignOut={() => {
+                setLogoutError("")
+                setShowSignOutConfirm(true)
+              }}
+            />
+          </div>
+        </div>
 
         <nav
           aria-label="Main navigation"
-          className="col-span-2 row-start-2 -mx-4 flex items-center justify-center gap-0.5 overflow-x-auto border-t border-border-subtle px-2 py-1 sm:col-span-1 sm:row-start-auto sm:mx-0 sm:gap-3 sm:overflow-visible sm:border-0 sm:px-0 sm:py-0"
+          className="-mx-1 flex items-center gap-1 overflow-x-auto rounded-full border border-border-subtle bg-surface/55 p-1 lg:mx-0"
         >
-          <NavLink to="/dashboard" className={navClass}>
-            Discover
-          </NavLink>
-          <NavLink to="/fixtures" className={navClass}>
-            Fixtures
-          </NavLink>
-          <NavLink to="/booking/form" className={navClass}>
-            Booking
-          </NavLink>
-          <NavLink to="/guideline" className={`${navClass} hidden md:block`}>
-            The experience
-          </NavLink>
-          <NavLink to="/faq" className={`${navClass} hidden lg:block`}>
-            Guest services
-          </NavLink>
+          {navItems.map((item) => (
+            <NavLink key={item.to} to={item.to} className={navClass}>
+              {item.label}
+            </NavLink>
+          ))}
         </nav>
 
-        <div className="flex justify-self-end">
-          {loading ? (
-            <span className="h-9 w-24 animate-pulse border border-border-subtle bg-surface" />
-          ) : user ? (
-            <div className="group relative">
-              <button
-                type="button"
-                aria-label={`Account options for ${user.username}`}
-                className="luxury-button luxury-button-secondary gap-2 px-1 py-1 text-xs sm:px-1"
-              >
-                <img src={account_logo} alt="" className="h-4 w-4 opacity-70" />
-                <span className="text-[0.6875rem]">
-                  {user.username.length > 7
-                    ? `${user.username.slice(0, 7)}...`
-                    : user.username}
-                </span>
-              </button>
-              <div className="invisible absolute right-0 top-full z-50 w-48 pt-2 opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
-                <div className="overflow-hidden rounded-xl border border-border-subtle bg-surface p-1 shadow-xl">
-                  <NavLink
-                    to="/profile"
-                    className="block rounded-lg px-3 py-2 text-sm text-beige transition-colors hover:bg-surface-elevated focus-visible:bg-surface-elevated"
-                  >
-                    Profile
-                  </NavLink>
-                  <NavLink
-                    to="/history"
-                    className="block rounded-lg px-3 py-2 text-sm text-beige transition-colors hover:bg-surface-elevated focus-visible:bg-surface-elevated"
-                  >
-                    Reservation history
-                  </NavLink>
-                  {user.role === "admin" && (
-                    <NavLink
-                      to="/admin/fixtures"
-                      className="block rounded-lg px-3 py-2 text-sm text-beige transition-colors hover:bg-surface-elevated focus-visible:bg-surface-elevated"
-                    >
-                      Manage fixtures
-                    </NavLink>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLogoutError("")
-                      setShowSignOutConfirm(true)
-                    }}
-                    className="block w-full rounded-lg px-3 py-2 text-left text-sm text-beige transition-colors hover:bg-surface-elevated focus-visible:bg-surface-elevated"
-                  >
-                    Sign out
-                  </button>
-                  {logoutError && (
-                    <p
-                      role="alert"
-                      className="px-3 py-2 text-xs text-champagne"
-                    >
-                      {logoutError}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <NavLink
-              to="/login"
-              className="luxury-button luxury-button-primary luxury-button-compact"
-            >
-              <img
-                src={account_logo}
-                alt=""
-                className="h-4 w-4 brightness-0 opacity-70"
-              />
-              <span>Sign in</span>
-            </NavLink>
-          )}
+        <div className="hidden lg:flex lg:items-center lg:justify-end">
+          <AccountControl
+            user={user}
+            loading={loading}
+            menuOpen={menuOpen}
+            onToggleMenu={() =>
+              setOpenMenuRoute((current) =>
+                current === currentRoute ? null : currentRoute,
+              )
+            }
+            onCloseMenu={() => setOpenMenuRoute(null)}
+            logoutError={logoutError}
+            onRequestSignOut={() => {
+              setLogoutError("")
+              setShowSignOutConfirm(true)
+            }}
+          />
         </div>
       </div>
+
       <ConfirmDialog
         isOpen={showSignOutConfirm}
         prompt="Would you like to sign out of your account?"
@@ -155,5 +154,146 @@ export default function NavBar() {
         confirming={signingOut}
       />
     </header>
+  )
+}
+
+interface AccountControlProps {
+  user: ReturnType<typeof useAuth>["user"]
+  loading: boolean
+  menuOpen: boolean
+  onToggleMenu: () => void
+  onCloseMenu: () => void
+  logoutError: string
+  onRequestSignOut: () => void
+}
+
+function AccountControl({
+  user,
+  loading,
+  menuOpen,
+  onToggleMenu,
+  onCloseMenu,
+  logoutError,
+  onRequestSignOut,
+}: AccountControlProps) {
+  if (loading) {
+    return (
+      <span
+        aria-label="Loading account status"
+        className="h-9 w-28 animate-pulse rounded-full border border-border-subtle bg-surface"
+      />
+    )
+  }
+
+  if (!user) {
+    return (
+      <div className="flex items-center gap-2">
+        <NavLink
+          to="/login"
+          className="luxury-button luxury-button-primary luxury-button-compact"
+        >
+          <img
+            src={accountLogo}
+            alt=""
+            className="h-3.5 w-3.5 brightness-0 opacity-75"
+          />
+          <span>Sign in</span>
+        </NavLink>
+      </div>
+    )
+  }
+
+  const displayName =
+    user.username.length > 14 ? `${user.username.slice(0, 12)}…` : user.username
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-expanded={menuOpen}
+        aria-haspopup="menu"
+        aria-label={`Account options for ${user.username}`}
+        onClick={onToggleMenu}
+        className="luxury-button luxury-button-secondary luxury-button-compact gap-2 px-3"
+      >
+        <img src={accountLogo} alt="" className="h-4 w-4 opacity-80" />
+        <span className="max-w-28 truncate text-xs font-medium text-beige">
+          {displayName}
+        </span>
+        <span
+          aria-hidden="true"
+          className={`text-[0.65rem] text-champagne transition-transform duration-200 ${
+            menuOpen ? "rotate-180" : ""
+          }`}
+        >
+          ▾
+        </span>
+      </button>
+
+      {menuOpen && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-50 mt-2 w-60 overflow-hidden rounded-2xl border border-border-strong bg-surface p-1.5 shadow-[0_24px_64px_rgb(0_0_0_/55%)]"
+        >
+          <div className="border-b border-border-subtle px-3 py-2.5">
+            <p className="truncate text-xs font-semibold text-beige">
+              {user.username}
+            </p>
+            <p className="mt-0.5 truncate text-[0.68rem] text-text-muted">
+              {user.email}
+            </p>
+            <span className="mt-2 inline-flex rounded-full border border-champagne/30 bg-champagne/10 px-2 py-0.5 text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-champagne">
+              {user.role === "admin" ? "Administrator" : "Guest"}
+            </span>
+          </div>
+
+          <div className="mt-1 space-y-0.5">
+            <NavLink
+              role="menuitem"
+              to="/profile"
+              onClick={onCloseMenu}
+              className="block rounded-xl px-3 py-2 text-sm text-beige transition-colors hover:bg-surface-elevated"
+            >
+              Profile &amp; security
+            </NavLink>
+            <NavLink
+              role="menuitem"
+              to="/history"
+              onClick={onCloseMenu}
+              className="block rounded-xl px-3 py-2 text-sm text-beige transition-colors hover:bg-surface-elevated"
+            >
+              Reservation history
+            </NavLink>
+            {user.role === "admin" && (
+              <NavLink
+                role="menuitem"
+                to="/admin/fixtures"
+                onClick={onCloseMenu}
+                className="block rounded-xl px-3 py-2 text-sm text-champagne transition-colors hover:bg-surface-elevated"
+              >
+                Manage fixtures
+              </NavLink>
+            )}
+          </div>
+
+          <div className="mt-1 border-t border-border-subtle pt-1">
+            <button
+              role="menuitem"
+              type="button"
+              onClick={onRequestSignOut}
+              className="block w-full rounded-xl px-3 py-2 text-left text-sm text-text-secondary transition-colors hover:bg-surface-elevated hover:text-beige"
+            >
+              Sign out
+            </button>
+          </div>
+
+          {logoutError && (
+            <p role="alert" className="px-3 py-2 text-xs text-error">
+              {logoutError}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
   )
 }

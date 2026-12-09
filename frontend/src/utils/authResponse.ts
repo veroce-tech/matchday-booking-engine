@@ -7,6 +7,12 @@ interface AuthResponse {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
+export const getRedirectTarget = (state: unknown): string => {
+  if (!isRecord(state) || typeof state.from !== "string") return "/dashboard"
+  const from = state.from
+  return from.startsWith("/") && !from.startsWith("//") ? from : "/dashboard"
+}
+
 export const parseAuthResponse = (value: unknown): AuthResponse => {
   if (!isRecord(value)) return {}
 

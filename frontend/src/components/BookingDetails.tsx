@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import ConfirmDialog from "./ConfirmDialog"
+import { CalendarIcon, MapPinIcon } from "./ui/Icons"
 
 interface ReservationFixture {
   competition: string
@@ -106,7 +107,7 @@ const formatDate = (value: string) =>
 const formatCategory = (category: string) =>
   category
     .split("-")
-    .map((word) => `${word[0]?.toUpperCase()}${word.slice(1)}`)
+    .map((word) => `${word[0]?.toUpperCase() ?? ""}${word.slice(1)}`)
     .join(" ")
 
 export default function BookingDetails() {
@@ -207,7 +208,7 @@ export default function BookingDetails() {
     <div className="mx-auto w-full max-w-4xl px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
       <Link
         to="/history"
-        className="text-sm font-semibold text-champagne hover:text-beige hover:underline"
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-champagne hover:text-beige hover:underline"
       >
         ← Back to reservation history
       </Link>
@@ -217,114 +218,146 @@ export default function BookingDetails() {
           The reservation could not be found.
         </p>
       ) : loading ? (
-        <p className="py-12 text-sm text-text-muted" role="status">
+        <div className="luxury-card mt-6 flex items-center gap-3 p-6 text-sm text-text-muted" role="status">
+          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-champagne" />
           Loading reservation details…
-        </p>
+        </div>
       ) : error && !reservation ? (
-        <p className="py-12 text-sm text-champagne" role="alert">
+        <div className="luxury-card mt-6 p-7 text-sm text-champagne" role="alert">
           {error}
-        </p>
+        </div>
       ) : reservation ? (
-        <section className="luxury-card mt-6 p-6 sm:p-9">
-          <div className="flex flex-wrap items-start justify-between gap-5">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-champagne">
-                Reservation details
-              </p>
-              <h1 className="mt-3 font-display text-3xl font-semibold text-beige sm:text-4xl">
-                {reservation.fixture
-                  ? `${reservation.fixture.home} vs ${reservation.fixture.away}`
-                  : "Fixture details unavailable"}
-              </h1>
-              <p className="mt-3 text-sm text-text-muted">
-                {reservation.fixture
-                  ? `${reservation.fixture.competition} · ${formatDate(reservation.fixture.date)} · ${reservation.fixture.time} · ${reservation.fixture.venue}`
-                  : "The fixture details are no longer available."}
-              </p>
-            </div>
-            <span className="rounded-full border border-champagne/30 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-champagne">
-              {reservation.status}
-            </span>
-          </div>
-
-          <dl className="mt-8 grid gap-5 border-t border-border-subtle pt-6 sm:grid-cols-2">
-            <div>
-              <dt className="text-xs uppercase tracking-[0.12em] text-text-muted">
-                Reservation reference
-              </dt>
-              <dd className="mt-1 break-all font-mono text-sm text-beige">
-                {reservation._id}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-[0.12em] text-text-muted">
-                Seating tier
-              </dt>
-              <dd className="mt-1 text-sm font-medium text-beige">
-                {formatCategory(reservation.category)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-[0.12em] text-text-muted">
-                Seats
-              </dt>
-              <dd className="mt-1 text-sm font-medium text-beige">
-                {reservation.seats.join(", ")}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-[0.12em] text-text-muted">
-                Reserved on
-              </dt>
-              <dd className="mt-1 text-sm font-medium text-beige">
-                {formatDate(reservation.createdAt)}
-              </dd>
-            </div>
-            {reservation.cancelledAt && (
+        <section className="luxury-card mt-6 overflow-hidden">
+          <div className="h-1 bg-linear-to-r from-champagne/70 via-champagne/25 to-transparent" />
+          <div className="p-6 sm:p-9">
+            <div className="flex flex-wrap items-start justify-between gap-5">
               <div>
-                <dt className="text-xs uppercase tracking-[0.12em] text-text-muted">
-                  Cancelled on
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-champagne">
+                  Reservation pass
+                </p>
+                <h1 className="mt-3 font-display text-3xl font-semibold text-beige sm:text-4xl">
+                  {reservation.fixture
+                    ? `${reservation.fixture.home} vs ${reservation.fixture.away}`
+                    : "Fixture details unavailable"}
+                </h1>
+                {reservation.fixture ? (
+                  <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-text-muted">
+                    <span>{reservation.fixture.competition}</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <CalendarIcon className="h-4 w-4 text-champagne" />
+                      {formatDate(reservation.fixture.date)} ·{" "}
+                      {reservation.fixture.time}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <MapPinIcon className="h-4 w-4 text-champagne" />
+                      {reservation.fixture.venue}
+                    </span>
+                  </div>
+                ) : (
+                  <p className="mt-3 text-sm text-text-muted">
+                    The fixture details are no longer available.
+                  </p>
+                )}
+              </div>
+              <span
+                className={`rounded-full border px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.14em] ${
+                  reservation.status === "confirmed"
+                    ? "border-success/40 bg-success/10 text-success"
+                    : "border-border text-text-muted"
+                }`}
+              >
+                {reservation.status}
+              </span>
+            </div>
+
+            <dl className="mt-8 grid gap-6 border-t border-border-subtle pt-6 sm:grid-cols-2">
+              <div>
+                <dt className="text-[0.65rem] uppercase tracking-[0.14em] text-text-muted">
+                  Reservation reference
                 </dt>
-                <dd className="mt-1 text-sm font-medium text-beige">
-                  {formatDate(reservation.cancelledAt)}
+                <dd className="mt-1 break-all font-mono text-sm text-beige">
+                  {reservation._id}
                 </dd>
               </div>
-            )}
-            <div>
-              <dt className="text-xs uppercase tracking-[0.12em] text-text-muted">
-                Total
-              </dt>
-              <dd className="mt-1 font-display text-2xl font-semibold text-champagne">
-                {formatPrice(reservation.totalCents)}
-              </dd>
-              <p className="mt-1 text-xs text-text-muted">
-                {formatPrice(reservation.unitPriceCents)} per seat; no payment
-                has been collected.
+              <div>
+                <dt className="text-[0.65rem] uppercase tracking-[0.14em] text-text-muted">
+                  Seating tier
+                </dt>
+                <dd className="mt-1 text-sm font-medium text-beige">
+                  {formatCategory(reservation.category)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[0.65rem] uppercase tracking-[0.14em] text-text-muted">
+                  Seats
+                </dt>
+                <dd className="mt-2 flex flex-wrap gap-2">
+                  {reservation.seats.map((seat) => (
+                    <span
+                      key={seat}
+                      className="rounded-lg border border-champagne/35 bg-champagne/10 px-2.5 py-1 text-xs font-semibold tabular-nums text-champagne"
+                    >
+                      {seat}
+                    </span>
+                  ))}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[0.65rem] uppercase tracking-[0.14em] text-text-muted">
+                  Reserved on
+                </dt>
+                <dd className="mt-1 text-sm font-medium text-beige">
+                  {formatDate(reservation.createdAt)}
+                </dd>
+              </div>
+              {reservation.cancelledAt && (
+                <div>
+                  <dt className="text-[0.65rem] uppercase tracking-[0.14em] text-text-muted">
+                    Cancelled on
+                  </dt>
+                  <dd className="mt-1 text-sm font-medium text-beige">
+                    {formatDate(reservation.cancelledAt)}
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt className="text-[0.65rem] uppercase tracking-[0.14em] text-text-muted">
+                  Total
+                </dt>
+                <dd className="mt-1 font-display text-2xl font-semibold tabular-nums text-champagne">
+                  {formatPrice(reservation.totalCents)}
+                </dd>
+                <p className="mt-1 text-xs text-text-muted">
+                  {formatPrice(reservation.unitPriceCents)} per seat · no
+                  payment collected
+                </p>
+              </div>
+            </dl>
+
+            {error && (
+              <p className="mt-6 text-sm text-error" role="alert">
+                {error}
               </p>
-            </div>
-          </dl>
+            )}
+            {notice && (
+              <p className="mt-6 text-sm text-champagne" role="status">
+                {notice}
+              </p>
+            )}
 
-          {error && (
-            <p className="mt-6 text-sm text-champagne" role="alert">
-              {error}
-            </p>
-          )}
-          {notice && (
-            <p className="mt-6 text-sm text-champagne" role="status">
-              {notice}
-            </p>
-          )}
-
-          {reservation.status === "confirmed" && (
-            <button
-              type="button"
-              onClick={() => setShowCancelConfirm(true)}
-              disabled={submitting}
-              className="luxury-button luxury-button-secondary mt-7 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Cancel reservation
-            </button>
-          )}
+            {reservation.status === "confirmed" && (
+              <div className="mt-8 border-t border-border-subtle pt-6">
+                <button
+                  type="button"
+                  onClick={() => setShowCancelConfirm(true)}
+                  disabled={submitting}
+                  className="luxury-button luxury-button-secondary"
+                >
+                  Cancel reservation
+                </button>
+              </div>
+            )}
+          </div>
         </section>
       ) : null}
 

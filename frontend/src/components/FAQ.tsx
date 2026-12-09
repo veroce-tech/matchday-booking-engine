@@ -4,37 +4,42 @@ const questions = [
   {
     question: "Where can I find upcoming matches?",
     answer:
-      "The Fixtures page lists scheduled matches, kickoff times, venues, and current ticket availability.",
+      "The Fixtures page lists scheduled matches, kickoff times, venues, and real-time reservation eligibility.",
   },
   {
     question: "How do I reserve seats?",
     answer:
-      "Choose Reserve seats beside an eligible fixture. Sign in, select a seating category and available seats, review your selection, and confirm your reservation.",
+      "Select Reserve seats beside an eligible fixture. Sign in, choose a seating tier and up to six available seats, review your reservation summary, and confirm.",
   },
   {
     question: "What does each seat cost?",
     answer:
-      "Prices vary by seating tier from $0.05 to $0.10 per seat. The price appears beside each tier before you select your seats.",
+      "Prices vary by seating tier: Pitch-side is $0.10, Lower tier is $0.08, and Upper tier is $0.05 per seat.",
   },
   {
     question: "When do reservations close?",
     answer:
-      "Reservations are available more than 48 hours before kickoff. Ticket sales close within 48 hours of the match.",
+      "Reservations remain open until 48 hours before kickoff. Ticket sales close within 48 hours of the match.",
   },
   {
     question: "Are seats held while I review my selection?",
     answer:
-      "No. Seats remain available until your reservation is confirmed, so another guest may reserve them first.",
+      "Yes. Once selected while connected to live availability, seats are held temporarily for up to five minutes until you confirm or deselect them.",
   },
   {
     question: "Is payment collected online?",
     answer:
-      "No. Confirming a reservation holds your selected seats. Online payment is not available.",
+      "No. Confirming a reservation secures your selected seats directly under your account without online payment.",
+  },
+  {
+    question: "Can I cancel a confirmed reservation?",
+    answer:
+      "Yes. Open any reservation from your Reservation history to cancel before kickoff and release those seats back to availability.",
   },
   {
     question: "Do I need an account?",
     answer:
-      "You can browse fixtures without signing in. An account is required to reserve seats; administrator access is subject to approval.",
+      "You can browse fixtures without signing in. A guest account is required to reserve seats; administrator access is subject to approval.",
   },
 ]
 
@@ -49,19 +54,19 @@ export default function FAQ() {
           Clear answers, before kickoff.
         </h1>
         <p className="mt-4 max-w-2xl text-sm leading-7 text-text-muted sm:text-base">
-          The essentials on fixtures, reservations, and what to expect when you
-          book.
+          The essentials on fixtures, seat holds, pricing, and managing your
+          reservations.
         </p>
       </header>
 
       <section
-        className="mt-8 border-y border-border-subtle"
+        className="mt-8 space-y-3"
         aria-label="Frequently asked questions"
       >
         {questions.map(({ question, answer }, index) => (
           <details
             key={question}
-            className="group border-b border-border-subtle last:border-b-0"
+            className="luxury-card group overflow-hidden px-5 sm:px-6"
           >
             <summary className="flex cursor-pointer list-none items-center gap-4 py-5 marker:hidden sm:gap-6">
               <span className="w-7 shrink-0 text-xs font-semibold tracking-[0.14em] text-champagne">
@@ -70,22 +75,29 @@ export default function FAQ() {
               <span className="flex flex-1 items-center justify-between gap-5 font-display text-base font-semibold text-beige sm:text-lg">
                 {question}
                 <span
-                  className="text-xl font-normal text-champagne transition-transform group-open:rotate-45"
+                  className="text-xl font-normal text-champagne transition-transform duration-200 group-open:rotate-45"
                   aria-hidden="true"
                 >
                   +
                 </span>
               </span>
             </summary>
-            <p className="pb-6 pl-11 pr-8 text-sm leading-7 text-text-secondary sm:pl-13">
+            <p className="border-t border-border-subtle pb-5 pl-11 pr-6 pt-4 text-sm leading-7 text-text-secondary sm:pl-13">
               {answer}
             </p>
           </details>
         ))}
       </section>
 
-      <div className="mt-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <p className="text-sm text-text-muted">Ready to choose your match?</p>
+      <div className="luxury-card mt-10 flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center sm:p-7">
+        <div>
+          <p className="text-sm font-semibold text-beige">
+            Ready to choose your match?
+          </p>
+          <p className="mt-1 text-xs text-text-muted">
+            Inspect available fixtures and claim your preferred seats.
+          </p>
+        </div>
         <Link to="/fixtures" className="luxury-button luxury-button-primary">
           Browse fixtures <span aria-hidden="true">↗</span>
         </Link>

@@ -40,136 +40,92 @@
   --font-inter: "Inter", sans-serif;
   --font-manrope: "Manrope", sans-serif;
 
-  /* --------------------------------------------------------------------------
-     Base Palette: Five Colours
-     -------------------------------------------------------------------------- */
-
+  /* Base Palette: Five Colours */
   --color-background: #11100e;
   --color-surface: #1b1915;
   --color-beige: #f2ebdd;
   --color-champagne: #d6c19b;
   --color-muted: #a79b89;
 
-  /* --------------------------------------------------------------------------
-     Backgrounds & Surfaces
-     Derived shades maintain subtle hierarchy without extra palette colours.
-     -------------------------------------------------------------------------- */
-
+  /* Derived Surfaces */
   --color-background-deep: var(--color-background);
-
   --color-surface-elevated: color-mix(
     in srgb,
     var(--color-surface) 90%,
     var(--color-beige)
   );
-
   --color-surface-hover: color-mix(
     in srgb,
     var(--color-surface) 82%,
     var(--color-beige)
   );
-
   --color-surface-active: color-mix(
     in srgb,
     var(--color-surface) 72%,
     var(--color-beige)
   );
 
-  /* --------------------------------------------------------------------------
-     Borders
-     -------------------------------------------------------------------------- */
-
-  --color-border: color-mix(in srgb, var(--color-beige) 16%, transparent);
-
+  /* Borders */
+  --color-border: color-mix(in srgb, var(--color-beige) 15%, transparent);
   --color-border-subtle: color-mix(in srgb, var(--color-beige) 8%, transparent);
-
   --color-border-strong: color-mix(
     in srgb,
     var(--color-champagne) 40%,
     transparent
   );
 
-  /* --------------------------------------------------------------------------
-     Brand & Accent Aliases
-     -------------------------------------------------------------------------- */
-
+  /* Brand & Accent Aliases */
   --color-beige-soft: var(--color-beige);
   --color-beige-muted: var(--color-muted);
-
   --color-champagne-light: var(--color-beige);
   --color-bronze: var(--color-champagne);
   --color-taupe: var(--color-muted);
 
-  /* --------------------------------------------------------------------------
-     Text Hierarchy
-     -------------------------------------------------------------------------- */
+  /* Status Tones */
+  --color-error: #e8998d;
+  --color-success: #9fc4a9;
 
+  /* Text Hierarchy */
   --color-text-primary: var(--color-beige);
-
   --color-text-secondary: color-mix(
     in srgb,
     var(--color-beige) 78%,
     var(--color-background)
   );
-
   --color-text-muted: var(--color-muted);
-
   --color-text-disabled: color-mix(
     in srgb,
     var(--color-muted) 58%,
     var(--color-background)
   );
-
   --color-text-inverse: var(--color-background);
 
-  /* --------------------------------------------------------------------------
-     Interactive Elements & Focus
-     -------------------------------------------------------------------------- */
-
+  /* Interactive Elements & Focus */
   --color-interactive: var(--color-champagne);
   --color-interactive-hover: var(--color-beige);
   --color-interactive-active: var(--color-champagne);
   --color-focus-ring: var(--color-champagne);
 
-  /* --------------------------------------------------------------------------
-     Seat Map Interactive Status
-     States reuse the base palette; borders and outlines add differentiation.
-     -------------------------------------------------------------------------- */
-
+  /* Seat Map Interactive Status */
   --color-seat-available: var(--color-champagne);
   --color-seat-available-hover: var(--color-beige);
-
   --color-seat-selected: var(--color-beige);
   --color-seat-selected-hover: var(--color-beige);
-
   --color-seat-selected-glow: color-mix(
     in srgb,
     var(--color-beige) 20%,
     transparent
   );
-
   --color-seat-occupied: color-mix(
     in srgb,
     var(--color-muted) 58%,
     var(--color-background)
   );
-
   --color-seat-reserved: var(--color-muted);
   --color-seat-vip: var(--color-beige);
   --color-seat-disabled: var(--color-surface);
-
   --color-seat-focus: var(--color-beige);
   --color-seat-outline: var(--color-champagne);
-
-  /* --------------------------------------------------------------------------
-     Generic Map Zones
-     -------------------------------------------------------------------------- */
-
-  --color-map-zone-premium: var(--color-champagne);
-  --color-map-zone-standard: var(--color-muted);
-  --color-map-zone-accessible: var(--color-beige);
-  --color-map-zone-restricted: var(--color-surface-hover);
-  --color-map-zone-neutral: var(--color-surface);
 }
 
 /* ==========================================================================
@@ -189,7 +145,7 @@
 @keyframes page-enter {
   from {
     opacity: 0;
-    transform: translateY(0.75rem);
+    transform: translateY(0.65rem);
   }
 
   to {
@@ -201,7 +157,7 @@
 @keyframes fade-slide-up {
   from {
     opacity: 0;
-    transform: translateY(1.5rem);
+    transform: translateY(1.25rem);
   }
 
   to {
@@ -210,9 +166,15 @@
   }
 }
 
+@keyframes seat-select {
+  50% {
+    transform: scale(1.14);
+  }
+}
+
 .animation-fade-up {
   opacity: 0;
-  animation: fade-slide-up 0.8s ease-in-out forwards;
+  animation: fade-slide-up 0.75s var(--motion-smooth) forwards;
 }
 
 .delay-200 {
@@ -232,47 +194,42 @@ html {
 body {
   min-height: 100vh;
   margin: 0;
-
   background:
     radial-gradient(
-      circle at top left,
-      color-mix(in srgb, var(--color-champagne) 9%, transparent),
+      circle at 12% 0%,
+      color-mix(in srgb, var(--color-champagne) 10%, transparent),
+      transparent 34%
+    ),
+    radial-gradient(
+      circle at 88% 4%,
+      color-mix(in srgb, var(--color-beige) 5%, transparent),
       transparent 32%
     ),
     radial-gradient(
-      circle at top right,
-      color-mix(in srgb, var(--color-beige) 5%, transparent),
-      transparent 30%
-    ),
-    radial-gradient(
       ellipse at 50% 100%,
-      color-mix(in srgb, var(--color-champagne) 3%, transparent),
+      color-mix(in srgb, var(--color-champagne) 4%, transparent),
       transparent 48%
     ),
     var(--color-background);
-
   color: var(--color-text-primary);
   font-family: var(--font-inter);
   font-size: 1rem;
   font-weight: 400;
   letter-spacing: 0;
   line-height: 1.7;
-
   font-optical-sizing: auto;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 main > * {
-  animation: page-enter 520ms var(--motion-smooth) both;
+  animation: page-enter 440ms var(--motion-smooth) both;
 }
 
 /* ==========================================================================
    Typography
-   Manrope: Headings · Inter: Body & Interface
    ========================================================================== */
 
 h1,
@@ -286,32 +243,32 @@ h6 {
   font-family: var(--font-manrope);
   font-optical-sizing: auto;
   font-weight: 600;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.03em;
   line-height: 1.15;
 }
 
 h1 {
-  font-size: clamp(2.5rem, 5vw + 1rem, 5rem);
+  font-size: clamp(2.25rem, 4.5vw + 0.85rem, 4.5rem);
   font-weight: 700;
-  line-height: 1.05;
+  line-height: 1.06;
 }
 
 h2 {
-  font-size: clamp(2rem, 3vw + 0.75rem, 3.5rem);
+  font-size: clamp(1.75rem, 2.8vw + 0.65rem, 3rem);
   font-weight: 700;
   line-height: 1.1;
 }
 
 h3 {
-  font-size: clamp(1.25rem, 1.5vw + 0.75rem, 1.75rem);
+  font-size: clamp(1.2rem, 1.4vw + 0.7rem, 1.65rem);
   font-weight: 600;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
 }
 
 h4 {
   font-size: 1.125rem;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
 }
 
 h5,
@@ -391,12 +348,13 @@ a:hover {
 
 button:not(:disabled),
 [role="button"]:not([aria-disabled="true"]) {
+  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
 button:not(:disabled):active,
 [role="button"]:not([aria-disabled="true"]):active {
-  transform: scale(0.98);
+  transform: scale(0.985);
 }
 
 ::selection {
@@ -404,32 +362,78 @@ button:not(:disabled):active,
   color: var(--color-text-inverse);
 }
 
+/* ==========================================================================
+   Architectural Components
+   ========================================================================== */
+
 .luxury-card {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: 1.375rem;
   background: linear-gradient(
-    145deg,
-    color-mix(in srgb, var(--color-surface) 92%, var(--color-beige)),
-    var(--color-surface) 58%,
-    var(--color-background)
+    155deg,
+    color-mix(in srgb, var(--color-surface) 94%, var(--color-beige)),
+    var(--color-surface) 52%,
+    color-mix(in srgb, var(--color-background) 85%, var(--color-surface))
   );
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--color-beige) 4%, transparent),
-    0 18px 48px rgb(0 0 0 / 18%);
+    inset 0 1px 0 color-mix(in srgb, var(--color-beige) 5%, transparent),
+    0 20px 56px rgb(0 0 0 / 24%);
 }
 
 .luxury-card-interactive {
   transition:
+    transform var(--motion-standard) var(--motion-smooth),
     border-color var(--motion-standard) var(--motion-smooth),
-    background-color var(--motion-standard) var(--motion-smooth);
+    background-color var(--motion-standard) var(--motion-smooth),
+    box-shadow var(--motion-standard) var(--motion-smooth);
 }
 
 .luxury-card-interactive:hover {
   border-color: var(--color-border-strong);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-champagne) 12%, transparent),
+    0 24px 64px rgb(0 0 0 / 32%);
 }
 
 .luxury-card-interactive:active {
   transform: scale(0.995);
+}
+
+.luxury-input {
+  width: 100%;
+  min-height: 2.875rem;
+  border-radius: 0.875rem;
+  border: 1px solid var(--color-border);
+  background-color: color-mix(in srgb, var(--color-background) 88%, var(--color-surface));
+  padding: 0.72rem 1rem;
+  font-size: 0.875rem;
+  color: var(--color-beige);
+  outline: none;
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 20%);
+  transition:
+    border-color var(--motion-standard) var(--motion-smooth),
+    box-shadow var(--motion-standard) var(--motion-smooth),
+    background-color var(--motion-standard) var(--motion-smooth);
+}
+
+.luxury-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.luxury-input:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+}
+
+.luxury-input:focus {
+  border-color: var(--color-champagne);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--color-champagne) 14%, transparent),
+    inset 0 2px 6px rgb(0 0 0 / 20%);
+}
+
+.luxury-input:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .luxury-button {
@@ -440,9 +444,9 @@ button:not(:disabled):active,
   min-height: 2.75rem;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem;
+  gap: 0.625rem;
   border-radius: 9999px;
-  padding: 0 1.25rem;
+  padding: 0 1.375rem;
   font-size: 0.875rem;
   font-weight: 600;
   transition:
@@ -478,31 +482,31 @@ button:not(:disabled):active,
 }
 
 .luxury-button:active:not(:disabled) {
-  transform: translateY(1px) scale(0.98);
+  transform: translateY(1px) scale(0.985);
 }
 
 .luxury-button-compact {
-  min-height: 2.5rem;
+  min-height: 2.35rem;
   gap: 0.5rem;
-  padding: 0.125rem 0.875rem;
-  font-size: 0.75rem;
+  padding: 0.125rem 0.95rem;
+  font-size: 0.78rem;
 }
 
 .luxury-button-primary {
   border: 1px solid transparent;
   background-color: var(--color-champagne);
   color: var(--color-background);
-  box-shadow: 0 8px 24px
-    color-mix(in srgb, var(--color-champagne) 16%, transparent);
+  box-shadow: 0 10px 26px
+    color-mix(in srgb, var(--color-champagne) 18%, transparent);
 }
 
-.luxury-button-primary:hover {
+.luxury-button-primary:hover:not(:disabled) {
   background-color: var(--color-beige);
 }
 
 .luxury-button:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: 0.52;
   transform: none;
   box-shadow: none;
 }
@@ -513,11 +517,11 @@ button:not(:disabled):active,
   color: var(--color-text-primary);
 }
 
-.luxury-button-secondary:hover {
+.luxury-button-secondary:hover:not(:disabled) {
   border-color: var(--color-champagne);
   background-color: color-mix(
     in srgb,
-    var(--color-champagne) 10%,
+    var(--color-champagne) 11%,
     var(--color-surface)
   );
 }
@@ -550,13 +554,6 @@ button:not(:disabled):active,
   animation: seat-select 240ms var(--motion-smooth);
 }
 
-@keyframes seat-select {
-  50% {
-    transform: scale(1.18);
-  }
-}
-
-/* Account surfaces use the same warm, elevated treatment as the rest of the site. */
 .lux-auth > section {
   border-color: var(--color-border-strong);
   border-radius: 1.5rem;
@@ -569,7 +566,7 @@ button:not(:disabled):active,
 .lux-auth section input,
 .lux-auth section select {
   border-color: var(--color-border);
-  border-radius: 0.75rem;
+  border-radius: 0.875rem;
   background-color: var(--color-background);
   color: var(--color-text-primary);
   box-shadow: inset 0 2px 6px rgb(0 0 0 / 18%);
@@ -591,7 +588,7 @@ button:not(:disabled):active,
     color-mix(in srgb, var(--color-champagne) 16%, transparent);
 }
 
-.lux-auth section button[type="submit"]:hover {
+.lux-auth section button[type="submit"]:hover:not(:disabled) {
   background-color: var(--color-beige);
 }
 

@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Link } from "react-router-dom"
 import type { Fixture } from "../../context/AuthContext"
 import useCurrentTime from "../../hooks/useCurrentTime"
@@ -5,10 +6,13 @@ import {
   getFixtureTimingMessage,
   getFixtureTimingStatus,
 } from "../../utils/fixtureTiming"
+import { CalendarIcon, MapPinIcon } from "./Icons"
 
 interface FixturesVariableProps {
   fixtures: Fixture[]
 }
+
+type StatusFilter = "all" | "available" | "closed"
 
 const formatFixtureDate = (date: Fixture["date"]) => {
   const parsedDate = new Date(date)
@@ -18,6 +22,7 @@ const formatFixtureDate = (date: Fixture["date"]) => {
     weekday: "short",
     month: "short",
     day: "numeric",
+    year: "numeric",
     timeZone: "UTC",
   }).format(parsedDate)
 }
@@ -26,123 +31,195 @@ export default function FixturesVariable({
   fixtures,
 }: FixturesVariableProps) {
   const now = useCurrentTime()
+  const [searchQuery, setSearchQuery] = useState("")
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
+
+  const normalizedQuery = searchQuery.trim().toLowerCase()
+  const fixturesWithStatus = fixtures.map((fixture) => ({
+    fixture,
+    timingStatus: getFixtureTimingStatus(fixture, now),
+  }))
+
+  const openCount = fixturesWithStatus.filter(
+    ({ timingStatus }) => timingStatus === "available",
+  ).length
+
+  const filteredFixtures = fixturesWithStatus.filter(
+    ({ fixture, timingStatus }) => {
+      if (statusFilter === "available" && timingStatus !== "available") {
+        return false
+      }
+      if (statusFilter === "closed" && timingStatus === "available") {
+        return false
+      }
+      if (!normalizedQuery) return true
+
+      const searchable = [
+        fixture.home,
+        fixture.away,
+        fixture.competition,
+        fixture.venue,
+      ]
+        .join(" ")
+        .toLowerCase()
+      return searchable.includes(normalizedQuery)
+    },
+  )
 
   return (
-    <div
-      className="overflow-x-auto"
-      tabIndex={0}
-      role="region"
-      aria-label="Fixture schedule table"
-    >
-      <table className="w-full min-w-176 table-fixed border-collapse text-left">
-        <caption className="caption-top pb-5 text-left font-display text-3xl font-semibold text-beige sm:text-4xl">
-          All fixtures
-        </caption>
-        <colgroup>
-          <col className="w-[15%]" />
-          <col className="w-[28%]" />
-          <col className="w-[19%]" />
-          <col className="w-[18%]" />
-          <col className="w-[20%]" />
-        </colgroup>
-        <thead>
-          <tr className="border-b border-border-strong">
-            <th
-              scope="col"
-              className="px-4 py-4 text-xs font-semibold uppercase tracking-[0.14em] text-text-muted"
-            >
-              Date &amp; time
-            </th>
-            <th
-              scope="col"
-              className="px-4 py-4 text-xs font-semibold uppercase tracking-[0.14em] text-text-muted"
-            >
-              Fixture
-            </th>
-            <th
-              scope="col"
-              className="px-4 py-4 text-xs font-semibold uppercase tracking-[0.14em] text-text-muted"
-            >
-              Competition
-            </th>
-            <th
-              scope="col"
-              className="px-4 py-4 text-xs font-semibold uppercase tracking-[0.14em] text-text-muted"
-            >
-              Venue
-            </th>
-            <th
-              scope="col"
-              className="px-4 py-4 text-xs font-semibold uppercase tracking-[0.14em] text-text-muted"
-            >
-              Ticketing
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {fixtures.length === 0 ? (
-            <tr className="border-b border-border-subtle">
-              <td colSpan={5} className="px-4 py-8 text-sm text-text-muted">
-                No fixtures are currently available. Please check back soon.
-              </td>
-            </tr>
-          ) : (
-            fixtures.map((fixture, index) => {
-              const timingStatus = getFixtureTimingStatus(fixture, now)
+    <div className="space-y-8">
+      <header className="flex flex-col justify-between gap-6 border-b border-border-subtle pb-8 lg:flex-row lg:items-end">
+        <div className="max-w-2xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne">
+            Matchday calendar
+          </p>
+          <h1 className="mt-3 font-display text-4xl font-semibold text-beige sm:text-5xl">
+            Upcoming fixtures
+          </h1>
+          <p className="mt-4 text-sm leading-7 text-text-muted sm:text-base">
+            Explore scheduled matches, kickoff windows, and venues. Seats open
+            up to 48 hours prior to kickoff from $0.05 to $0.10 per seat.
+          </p>
+        </div>
 
-              return (
-                <tr
-                  key={
-                    fixture._id ??
-                    `${fixture.home}-${fixture.away}-${fixture.date}-${index}`
-                  }
-                  className="border-b border-border-subtle transition-colors hover:bg-surface/40"
-                >
-                  <td className="whitespace-nowrap px-4 py-5 align-top">
-                    <p className="text-sm font-medium text-beige">
-                      {formatFixtureDate(fixture.date)}
-                    </p>
-                    <p className="mt-1 text-xs text-text-muted">
-                      {fixture.time}
-                    </p>
-                  </td>
-                  <th
-                    scope="row"
-                    className="px-4 py-5 text-left align-top text-sm font-medium text-beige"
-                  >
-                    {fixture.home}{" "}
-                    <span className="px-2 text-text-muted">vs</span>{" "}
-                    {fixture.away}
-                  </th>
-                  <td className="px-4 py-5 align-top text-sm text-text-secondary">
+        <div className="flex flex-wrap gap-3">
+          <div className="luxury-card px-4 py-3 text-left">
+            <p className="text-[0.65rem] uppercase tracking-[0.16em] text-text-muted">
+              Scheduled
+            </p>
+            <p className="mt-0.5 font-display text-xl font-semibold tabular-nums text-beige">
+              {fixtures.length}
+            </p>
+          </div>
+          <div className="luxury-card px-4 py-3 text-left">
+            <p className="text-[0.65rem] uppercase tracking-[0.16em] text-text-muted">
+              Open for booking
+            </p>
+            <p className="mt-0.5 font-display text-xl font-semibold tabular-nums text-champagne">
+              {openCount}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter fixtures by status">
+          {(
+            [
+              ["all", "All matches"],
+              ["available", "Open for booking"],
+              ["closed", "Closed or completed"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setStatusFilter(id)}
+              className={`rounded-full border px-4 py-2 text-xs font-semibold transition-all ${
+                statusFilter === id
+                  ? "border-champagne bg-champagne text-background"
+                  : "border-border bg-surface/65 text-text-secondary hover:border-border-strong hover:text-beige"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="w-full sm:max-w-xs">
+          <label htmlFor="fixture-search" className="sr-only">
+            Search fixtures by club, competition, or venue
+          </label>
+          <input
+            id="fixture-search"
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Search club, league, or venue..."
+            className="luxury-input min-h-10 py-2"
+          />
+        </div>
+      </div>
+
+      {filteredFixtures.length === 0 ? (
+        <section className="luxury-card p-8 text-center">
+          <h2 className="font-display text-2xl font-semibold text-beige">
+            No matching fixtures
+          </h2>
+          <p className="mt-2 text-sm text-text-muted">
+            {fixtures.length === 0
+              ? "No matches are currently on the schedule. Please check back shortly."
+              : "Adjust your search or status filter to view other scheduled matches."}
+          </p>
+        </section>
+      ) : (
+        <div className="grid gap-4">
+          {filteredFixtures.map(({ fixture, timingStatus }, index) => {
+            const isAvailable = timingStatus === "available"
+            return (
+              <article
+                key={
+                  fixture._id ??
+                  `${fixture.home}-${fixture.away}-${fixture.date}-${index}`
+                }
+                className="luxury-card luxury-card-interactive grid gap-5 p-5 sm:p-6 lg:grid-cols-[13rem_minmax(0,1fr)_auto] lg:items-center"
+              >
+                <div className="border-b border-border-subtle pb-4 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
+                  <span className="inline-flex rounded-full border border-champagne/30 bg-champagne/10 px-2.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-champagne">
                     {fixture.competition}
-                  </td>
-                  <td className="px-4 py-5 align-top text-sm text-text-secondary">
-                    {fixture.venue}
-                  </td>
-                  <td className="px-4 py-5 align-top">
-                    <p className="text-xs leading-5 text-text-muted">
-                      {getFixtureTimingMessage(timingStatus)}
-                    </p>
-                    {timingStatus === "available" && (
-                      <Link
-                        to={
-                          fixture._id
-                            ? `/booking/form?fixture=${encodeURIComponent(fixture._id)}`
-                            : "/booking/form"
-                        }
-                        className="mt-2 inline-flex text-sm font-semibold text-champagne transition-colors hover:text-beige"
-                      >
-                        Reserve seats <span aria-hidden="true">↗</span>
-                      </Link>
-                    )}
-                  </td>
-                </tr>
-              )
-            })
-          )}
-        </tbody>
-      </table>
+                  </span>
+                  <p className="mt-3 flex items-center gap-1.5 text-sm font-medium text-beige">
+                    <CalendarIcon className="h-3.5 w-3.5 text-champagne" />
+                    {formatFixtureDate(fixture.date)}
+                  </p>
+                  <p className="mt-1 pl-5 text-xs tabular-nums text-text-muted">
+                    Kickoff {fixture.time} UTC
+                  </p>
+                </div>
+
+                <div className="min-w-0">
+                  <h2 className="font-display text-xl font-semibold tracking-normal text-beige sm:text-2xl">
+                    {fixture.home}{" "}
+                    <span className="px-1.5 font-sans text-sm font-normal text-champagne">
+                      vs
+                    </span>{" "}
+                    {fixture.away}
+                  </h2>
+                  <p className="mt-2 flex items-center gap-1.5 text-sm text-text-secondary">
+                    <MapPinIcon className="h-4 w-4 shrink-0 text-champagne" />
+                    <span>{fixture.venue}</span>
+                  </p>
+                </div>
+
+                <div className="flex flex-col items-start gap-3 border-t border-border-subtle pt-4 lg:items-end lg:border-t-0 lg:pt-0">
+                  <span
+                    className={`rounded-full border px-3 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.12em] ${
+                      isAvailable
+                        ? "border-success/40 bg-success/10 text-success"
+                        : "border-border text-text-muted"
+                    }`}
+                  >
+                    {getFixtureTimingMessage(timingStatus)}
+                  </span>
+
+                  {isAvailable && (
+                    <Link
+                      to={
+                        fixture._id
+                          ? `/booking/form?fixture=${encodeURIComponent(fixture._id)}`
+                          : "/booking/form"
+                      }
+                      className="luxury-button luxury-button-primary luxury-button-compact px-5"
+                    >
+                      Reserve seats <span aria-hidden="true">↗</span>
+                    </Link>
+                  )}
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

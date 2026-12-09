@@ -32,7 +32,7 @@ export default function SignUp() {
               </p>
             </div>
             <p className="text-[0.65rem] font-medium uppercase tracking-[0.22em] text-muted">
-              Matchday Booking Engine <span className="mx-2 text-champagne/50">/</span>{" "}
+              Veloce Pitch <span className="mx-2 text-champagne/50">/</span>{" "}
               Matchday reservations
             </p>
           </div>
@@ -54,10 +54,11 @@ export default function SignUp() {
           <div className="mt-8 grid gap-3.5">
             <NavLink
               to="user_signup"
+              state={location.state}
               className="luxury-card-interactive group flex items-center justify-between gap-4 rounded-2xl border border-border-subtle bg-surface/80 p-4 text-left sm:p-5"
             >
               <span className="flex min-w-0 items-center gap-4">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center border border-champagne/25 bg-background text-xs font-semibold tracking-widest text-champagne transition-colors group-hover:bg-champagne group-hover:text-background">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-champagne/25 bg-background text-xs font-semibold tracking-widest text-champagne transition-colors group-hover:bg-champagne group-hover:text-background">
                   01
                 </span>
                 <span>
@@ -76,10 +77,11 @@ export default function SignUp() {
 
             <NavLink
               to="admin_signup"
+              state={location.state}
               className="luxury-card-interactive group flex items-center justify-between gap-4 rounded-2xl border border-border-subtle bg-surface/80 p-4 text-left sm:p-5"
             >
               <span className="flex min-w-0 items-center gap-4">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center border border-champagne/25 bg-background text-xs font-semibold tracking-widest text-champagne transition-colors group-hover:bg-champagne group-hover:text-background">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-champagne/25 bg-background text-xs font-semibold tracking-widest text-champagne transition-colors group-hover:bg-champagne group-hover:text-background">
                   02
                 </span>
                 <span>
@@ -101,6 +103,7 @@ export default function SignUp() {
             Already have an account?{" "}
             <NavLink
               to="/login"
+              state={location.state}
               className="font-semibold text-champagne hover:text-beige hover:underline!"
             >
               Sign in

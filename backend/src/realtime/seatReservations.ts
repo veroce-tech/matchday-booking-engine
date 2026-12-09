@@ -47,6 +47,7 @@ interface SeatServerEvents {
   "seat:locked": (payload: { seatId: string; lockedBy: string }) => void
   "seat:unlocked": (payload: { seatId: string }) => void
   "seat:booked": (payload: { seatIds: string[] }) => void
+  "seat:released": (payload: { seatIds: string[] }) => void
 }
 
 interface SeatClientEvents {
@@ -227,9 +228,14 @@ const unlockSeat = (socket: SeatSocket, fixtureId: string, seatId: string) => {
   emitSeatUnlocked(fixtureId, seatId)
 }
 
+export const isAllowedSocketOrigin = (
+  origin: string | undefined,
+  allowedOrigins: ReadonlySet<string>,
+) => !origin || allowedOrigins.has(origin)
+
 export const initializeSeatReservations = (
   httpServer: ReturnType<typeof createServer>,
-  clientUrl: string,
+  allowedOrigins: ReadonlySet<string>,
 ) => {
   io = new Server<
     SeatClientEvents,
@@ -237,9 +243,18 @@ export const initializeSeatReservations = (
     SeatInterServerEvents,
     SeatSocketData
   >(httpServer, {
-    cors: { origin: clientUrl, credentials: true },
+    cors: {
+      origin: (origin, callback) => {
+        callback(null, isAllowedSocketOrigin(origin, allowedOrigins))
+      },
+      credentials: true,
+    },
+    // Browsers omit Origin on same-origin GET polling requests behind the dev proxy.
     allowRequest: (request, callback) => {
-      callback(null, request.headers.origin === clientUrl)
+      callback(
+        null,
+        isAllowedSocketOrigin(request.headers.origin, allowedOrigins),
+      )
     },
   })
 
@@ -310,7 +325,8 @@ export const initializeSeatReservations = (
       if (!consumeSeatAction(socket.data.userId)) {
         acknowledge({
           ok: false,
-          message: "Too many live seat requests. Please wait before trying again.",
+          message:
+            "Too many live seat requests. Please wait before trying again.",
         })
         return
       }
@@ -356,7 +372,8 @@ export const initializeSeatReservations = (
       if (!consumeSeatAction(socket.data.userId)) {
         acknowledge({
           ok: false,
-          message: "Too many live seat requests. Please wait before trying again.",
+          message:
+            "Too many live seat requests. Please wait before trying again.",
         })
         return
       }
@@ -430,7 +447,9 @@ export const claimSeatLocksForBooking = (
     return null
   }
 
-  if (seats.some((seatId) => bookingClaims.has(keyForSeat(fixtureId, seatId)))) {
+  if (
+    seats.some((seatId) => bookingClaims.has(keyForSeat(fixtureId, seatId)))
+  ) {
     return null
   }
 
@@ -461,4 +480,8 @@ export const publishSeatsBooked = (fixtureId: string, seats: string[]) => {
     bookingClaims.delete(key)
   }
   io?.to(roomForFixture(fixtureId)).emit("seat:booked", { seatIds: seats })
+}
+
+export const publishSeatsReleased = (fixtureId: string, seats: string[]) => {
+  io?.to(roomForFixture(fixtureId)).emit("seat:released", { seatIds: seats })
 }

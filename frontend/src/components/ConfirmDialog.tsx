@@ -96,7 +96,7 @@ export default function ConfirmDialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
         aria-hidden="true"
-        className="absolute inset-0 z-40 bg-black/60"
+        className="absolute inset-0 z-40 bg-black/70 backdrop-blur-sm"
         onClick={confirming ? undefined : onCancel}
       />
       <div
@@ -105,18 +105,24 @@ export default function ConfirmDialog({
         aria-labelledby="confirmation-prompt"
         ref={dialogRef}
         tabIndex={-1}
-        className="relative z-50 w-full max-w-md rounded-2xl border border-border-strong bg-surface p-6 shadow-2xl"
+        className="luxury-card relative z-50 w-full max-w-md border-border-strong p-6 sm:p-7"
       >
-        <p id="confirmation-prompt" className="text-sm leading-7 text-beige">
+        <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-champagne">
+          Confirm action
+        </p>
+        <p
+          id="confirmation-prompt"
+          className="mt-3 text-sm leading-7 text-beige"
+        >
           {prompt}
         </p>
-        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button
             type="button"
             ref={cancelButtonRef}
             onClick={onCancel}
             disabled={confirming}
-            className="luxury-button luxury-button-secondary px-5 py-2.5 disabled:cursor-not-allowed disabled:opacity-50"
+            className="luxury-button luxury-button-secondary px-5 py-2.5"
           >
             {cancelLabel}
           </button>
@@ -124,7 +130,7 @@ export default function ConfirmDialog({
             type="button"
             onClick={() => void onConfirm()}
             disabled={confirming || confirmDisabled}
-            className="luxury-button luxury-button-primary px-5 py-2.5 disabled:cursor-not-allowed disabled:opacity-50"
+            className="luxury-button luxury-button-primary px-5 py-2.5"
           >
             {confirming ? "Please wait..." : confirmLabel}
           </button>

@@ -24,9 +24,6 @@ const getMessage = (value: unknown, fallback: string) =>
     ? value.message
     : fallback
 
-const inputClassName =
-  "w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-beige outline-none transition placeholder:text-muted focus:border-champagne focus:ring-4 focus:ring-champagne/15"
-
 export default function Profile() {
   const { user, setUser } = useAuth()
   const [username, setUsername] = useState(user?.username ?? "")
@@ -41,13 +38,14 @@ export default function Profile() {
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [showCurrentPassword, setShowCurrentPassword] = useState(false)
-  const [showNewPassword, setShowNewPassword] = useState(true)
+  const [showNewPassword, setShowNewPassword] = useState(false)
   const [passwordErrors, setPasswordErrors] = useState<
     Record<string, string[]>
   >({})
   const [passwordError, setPasswordError] = useState("")
   const [passwordSuccess, setPasswordSuccess] = useState("")
   const [changingPassword, setChangingPassword] = useState(false)
+
   const usernameError =
     getNameValidationError(username, false) || errors.username?.[0] || ""
 
@@ -77,7 +75,10 @@ export default function Profile() {
       if (!response.ok) {
         setErrors(getFieldErrors(data))
         setServerError(
-          getMessage(data, "We could not update your account details. Please try again."),
+          getMessage(
+            data,
+            "We could not update your account details. Please try again.",
+          ),
         )
         setShowConfirm(false)
         return
@@ -128,7 +129,10 @@ export default function Profile() {
       if (!response.ok) {
         setPasswordErrors(getFieldErrors(data))
         setPasswordError(
-          getMessage(data, "We could not update your password. Please try again."),
+          getMessage(
+            data,
+            "We could not update your password. Please try again.",
+          ),
         )
         return
       }
@@ -149,16 +153,24 @@ export default function Profile() {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
-      <header className="mb-9 max-w-3xl">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne">
-          Account settings
-        </p>
-        <h1 className="mt-3 font-display text-4xl font-semibold text-beige sm:text-5xl">
-          Your profile
-        </h1>
-        <p className="mt-4 text-sm leading-7 text-text-muted sm:text-base">
-          Update your personal details and manage your account security.
-        </p>
+      <header className="mb-9 flex flex-wrap items-end justify-between gap-4 border-b border-border-subtle pb-8">
+        <div className="max-w-2xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne">
+            Account settings
+          </p>
+          <h1 className="mt-3 font-display text-4xl font-semibold text-beige sm:text-5xl">
+            Your profile
+          </h1>
+          <p className="mt-4 text-sm leading-7 text-text-muted sm:text-base">
+            Update your personal details and manage your account security.
+          </p>
+        </div>
+
+        {user && (
+          <span className="rounded-full border border-champagne/35 bg-champagne/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-champagne">
+            {user.role === "admin" ? "Administrator account" : "Guest account"}
+          </span>
+        )}
       </header>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
@@ -203,12 +215,12 @@ export default function Profile() {
                 aria-describedby={
                   usernameError ? "profile-username-error" : undefined
                 }
-                className={inputClassName}
+                className="luxury-input"
               />
               {usernameError && (
                 <p
                   id="profile-username-error"
-                  className="mt-1.5 text-sm text-red-500"
+                  className="mt-1.5 text-sm text-error"
                   role="alert"
                 >
                   {usernameError}
@@ -230,17 +242,17 @@ export default function Profile() {
                 required
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className={inputClassName}
+                className="luxury-input"
               />
               {errors.email?.map((error) => (
-                <p key={error} className="mt-2 text-sm text-champagne">
+                <p key={error} className="mt-2 text-sm text-error">
                   {error}
                 </p>
               ))}
             </div>
 
             {serverError && (
-              <p role="alert" className="text-sm text-champagne">
+              <p role="alert" className="text-sm text-error">
                 {serverError}
               </p>
             )}
@@ -253,7 +265,7 @@ export default function Profile() {
             <button
               type="submit"
               disabled={submitting}
-              className="luxury-button luxury-button-primary px-5 disabled:cursor-not-allowed disabled:opacity-50"
+              className="luxury-button luxury-button-primary px-6"
             >
               {submitting ? "Saving details..." : "Save account details"}
             </button>
@@ -290,7 +302,7 @@ export default function Profile() {
                   maxLength={128}
                   value={currentPassword}
                   onChange={(event) => setCurrentPassword(event.target.value)}
-                  className={`${inputClassName} pr-20`}
+                  className="luxury-input pr-20"
                 />
                 <button
                   type="button"
@@ -303,13 +315,13 @@ export default function Profile() {
                   onClick={() =>
                     setShowCurrentPassword((visible) => !visible)
                   }
-                  className="absolute inset-y-0 right-3 my-auto h-fit rounded px-2 py-1 text-xs font-semibold text-champagne hover:text-beige focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne"
+                  className="absolute inset-y-0 right-3 my-auto h-fit rounded px-2 py-1 text-xs font-semibold text-champagne hover:text-beige"
                 >
                   {showCurrentPassword ? "Hide" : "Show"}
                 </button>
               </div>
               {passwordErrors.currentPassword?.map((error) => (
-                <p key={error} className="mt-2 text-sm text-champagne">
+                <p key={error} className="mt-2 text-sm text-error">
                   {error}
                 </p>
               ))}
@@ -332,7 +344,7 @@ export default function Profile() {
                   maxLength={128}
                   value={newPassword}
                   onChange={(event) => setNewPassword(event.target.value)}
-                  className={`${inputClassName} pr-20`}
+                  className="luxury-input pr-20"
                 />
                 <button
                   type="button"
@@ -341,13 +353,13 @@ export default function Profile() {
                   }
                   aria-pressed={showNewPassword}
                   onClick={() => setShowNewPassword((visible) => !visible)}
-                  className="absolute inset-y-0 right-3 my-auto h-fit rounded px-2 py-1 text-xs font-semibold text-champagne hover:text-beige focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne"
+                  className="absolute inset-y-0 right-3 my-auto h-fit rounded px-2 py-1 text-xs font-semibold text-champagne hover:text-beige"
                 >
                   {showNewPassword ? "Hide" : "Show"}
                 </button>
               </div>
               {passwordErrors.newPassword?.map((error) => (
-                <p key={error} className="mt-2 text-sm text-champagne">
+                <p key={error} className="mt-2 text-sm text-error">
                   {error}
                 </p>
               ))}
@@ -369,12 +381,12 @@ export default function Profile() {
                 maxLength={128}
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
-                className={inputClassName}
+                className="luxury-input"
               />
             </div>
 
             {passwordError && (
-              <p role="alert" className="text-sm text-champagne">
+              <p role="alert" className="text-sm text-error">
                 {passwordError}
               </p>
             )}
@@ -387,7 +399,7 @@ export default function Profile() {
             <button
               type="submit"
               disabled={changingPassword}
-              className="luxury-button luxury-button-primary px-5 disabled:cursor-not-allowed disabled:opacity-50"
+              className="luxury-button luxury-button-primary px-6"
             >
               {changingPassword ? "Updating password..." : "Update password"}
             </button>

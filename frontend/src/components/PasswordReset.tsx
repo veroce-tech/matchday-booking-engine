@@ -14,6 +14,7 @@ export default function PasswordReset() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
   const [submitting, setSubmitting] = useState(false)
@@ -102,17 +103,30 @@ export default function PasswordReset() {
                   >
                     New password
                   </label>
-                  <input
-                    id="reset-password"
-                    type="password"
-                    autoComplete="new-password"
-                    minLength={8}
-                    maxLength={128}
-                    required
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-beige outline-none transition focus:border-champagne focus:ring-4 focus:ring-champagne/15"
-                  />
+                  <div className="relative">
+                    <input
+                      id="reset-password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      minLength={8}
+                      maxLength={128}
+                      required
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      className="luxury-input pr-20"
+                    />
+                    <button
+                      type="button"
+                      aria-label={
+                        showPassword ? "Hide password" : "Show password"
+                      }
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword((visible) => !visible)}
+                      className="absolute inset-y-0 right-3 my-auto h-fit rounded px-2 py-1 text-xs font-semibold text-champagne hover:text-beige"
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label
@@ -132,7 +146,7 @@ export default function PasswordReset() {
                     onChange={(event) =>
                       setConfirmPassword(event.target.value)
                     }
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-beige outline-none transition focus:border-champagne focus:ring-4 focus:ring-champagne/15"
+                    className="luxury-input"
                   />
                 </div>
               </>
@@ -149,15 +163,16 @@ export default function PasswordReset() {
                   type="email"
                   autoComplete="email"
                   required
+                  placeholder="name@example.com"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-beige outline-none transition focus:border-champagne focus:ring-4 focus:ring-champagne/15"
+                  className="luxury-input"
                 />
               </div>
             )}
 
             {error && (
-              <p className="text-sm text-champagne" role="alert">
+              <p className="text-sm text-error" role="alert">
                 {error}
               </p>
             )}
@@ -165,7 +180,7 @@ export default function PasswordReset() {
             <button
               type="submit"
               disabled={submitting}
-              className="luxury-button luxury-button-primary w-full disabled:cursor-not-allowed disabled:opacity-50"
+              className="luxury-button luxury-button-primary w-full"
             >
               {submitting
                 ? "Processing your request..."
@@ -177,16 +192,19 @@ export default function PasswordReset() {
         )}
 
         {(requestSent || passwordUpdated) && (
-          <p className="mt-7 text-sm leading-6 text-text-secondary" role="status">
+          <div
+            className="mt-7 rounded-xl border border-champagne/35 bg-background/60 p-4 text-sm leading-6 text-text-secondary"
+            role="status"
+          >
             {message}
-          </p>
+          </div>
         )}
 
         <Link
           to="/login"
-          className="mt-7 inline-flex text-sm font-semibold text-champagne transition-colors hover:text-beige"
+          className="mt-7 inline-flex text-sm font-semibold text-champagne transition-colors hover:text-beige hover:underline"
         >
-          Return to sign in
+          ← Return to sign in
         </Link>
       </section>
     </div>

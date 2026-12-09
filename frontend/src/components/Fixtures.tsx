@@ -7,13 +7,14 @@ export default function Fixtures() {
   return (
     <div className="mx-auto w-full max-w-7xl px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
       {loadingFixtures ? (
-        <p className="py-8 text-sm text-text-muted" role="status">
+        <div className="luxury-card flex items-center gap-3 p-6 text-sm text-text-muted" role="status">
+          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-champagne" />
           Loading the fixture schedule...
-        </p>
+        </div>
       ) : fixtures === null ? (
-        <p className="py-8 text-sm text-text-muted" role="status">
+        <div className="luxury-card p-8 text-sm text-champagne" role="status">
           Fixture details are temporarily unavailable. Please try again shortly.
-        </p>
+        </div>
       ) : (
         <FixturesVariable fixtures={fixtures} />
       )}

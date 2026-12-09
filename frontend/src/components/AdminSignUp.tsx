@@ -1,29 +1,37 @@
 import { useState, type SubmitEvent } from "react"
-import { NavLink, useNavigate } from "react-router-dom"
+import { NavLink, useLocation, useNavigate } from "react-router-dom"
 import { useAuth } from "../context/AuthContext"
 import validateUserCredentials from "../context/validateUserCredentials"
-import { parseAuthResponse } from "../utils/authResponse"
+import { getRedirectTarget, parseAuthResponse } from "../utils/authResponse"
 import { getNameValidationError } from "../utils/nameValidation"
 
 export default function AdminSignUp() {
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState<Record<string, string[]>>({})
   const [serverErrors, setServerErrors] = useState("")
   const [serverNotice, setServerNotice] = useState("")
-  const [submitting, setSubmitting] = useState<boolean>(false)
+  const [submitting, setSubmitting] = useState(false)
   const nameError =
     getNameValidationError(name, false) || errors.username?.[0] || ""
 
   const { setUser } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const redirectTarget = getRedirectTarget(location.state)
 
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     setErrors({})
     setServerErrors("")
     setServerNotice("")
+    const validationError = getNameValidationError(name, true)
+    if (validationError) {
+      setErrors({ username: [validationError] })
+      return
+    }
     setSubmitting(true)
     const role = "admin"
 
@@ -65,8 +73,16 @@ export default function AdminSignUp() {
         return
       }
 
-      setUser(validateUserCredentials(data.user))
-      navigate("/dashboard")
+      try {
+        setUser(validateUserCredentials(data.user))
+      } catch {
+        setServerErrors(
+          "We could not confirm your account details. Please try again.",
+        )
+        return
+      }
+
+      navigate(redirectTarget, { replace: true })
     } catch {
       setServerErrors(
         "We could not complete your request. Please try again shortly.",
@@ -109,9 +125,10 @@ export default function AdminSignUp() {
               </div>
               <NavLink
                 to="/signup"
-                className="shrink-0 rounded-lg px-2 py-1 text-sm font-semibold text-muted transition-colors hover:text-champagne focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne"
+                state={location.state}
+                className="shrink-0 rounded-lg px-2 py-1 text-sm font-semibold text-muted transition-colors hover:text-champagne"
               >
-                ← Back to account selection
+                ← Account selection
               </NavLink>
             </div>
 
@@ -146,12 +163,12 @@ export default function AdminSignUp() {
                   autoComplete="name"
                   aria-invalid={nameError.length > 0}
                   aria-describedby={nameError ? "signup-name-error" : undefined}
-                  className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-beige outline-none transition placeholder:text-muted focus:border-champagne focus:ring-4 focus:ring-champagne/15"
+                  className="luxury-input"
                 />
                 {nameError && (
                   <p
                     id="signup-name-error"
-                    className="mt-1.5 text-sm text-red-500"
+                    className="mt-1.5 text-sm text-error"
                     role="alert"
                   >
                     {nameError}
@@ -174,7 +191,7 @@ export default function AdminSignUp() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="email"
-                  className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-beige outline-none transition placeholder:text-muted focus:border-champagne focus:ring-4 focus:ring-champagne/15"
+                  className="luxury-input"
                 />
               </div>
 
@@ -185,22 +202,35 @@ export default function AdminSignUp() {
                 >
                   Password <span className="text-champagne">*</span>
                 </label>
-                <input
-                  id="signup-password"
-                  type="password"
-                  placeholder="••••••••"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="new-password"
-                  className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-beige outline-none transition placeholder:text-muted focus:border-champagne focus:ring-4 focus:ring-champagne/15"
-                />
+                <div className="relative">
+                  <input
+                    id="signup-password"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="At least 8 characters"
+                    required
+                    minLength={8}
+                    maxLength={128}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete="new-password"
+                    className="luxury-input pr-20"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    className="absolute inset-y-0 right-3 my-auto h-fit rounded px-2 py-1 text-xs font-semibold text-champagne hover:text-beige"
+                  >
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="luxury-button luxury-button-primary w-full rounded-xl px-5 py-3.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beige disabled:cursor-not-allowed disabled:opacity-50"
+                className="luxury-button luxury-button-primary w-full"
               >
                 {submitting ? "Creating your account..." : "Create account"}
               </button>
@@ -241,6 +271,7 @@ export default function AdminSignUp() {
               Already have an account?{" "}
               <NavLink
                 to="/login/admin_login"
+                state={location.state}
                 className="font-semibold text-champagne hover:text-beige hover:underline"
               >
                 Sign in

@@ -9,8 +9,8 @@ import {
   createSameOriginGuard,
   securityHeaders,
 } from "./middleware/securityHeaders.js"
-import authRoutes from "./routes/authRoutes.js"
 import { initializeSeatReservations } from "./realtime/seatReservations.js"
+import authRoutes from "./routes/authRoutes.js"
 import { getJwtSecret } from "./utils/auth.js"
 
 dotenv.config()
@@ -23,20 +23,34 @@ if (!Number.isInteger(port) || port < 1 || port > 65_535) {
   throw new Error("PORT must be an integer between 1 and 65535.")
 }
 
-const clientUrl = new URL(
-  process.env.CLIENT_URL || "http://localhost:5173",
-)
+const buildAllowedOrigins = (urls: URL[]): Set<string> => {
+  const origins = new Set<string>()
+  for (const url of urls) {
+    origins.add(url.origin)
+    if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
+      const loopback = new URL(url.origin)
+      loopback.hostname =
+        url.hostname === "localhost" ? "127.0.0.1" : "localhost"
+      origins.add(loopback.origin)
+    }
+  }
+  return origins
+}
+
+const clientUrl = new URL(process.env.CLIENT_URL || "http://localhost:5173")
 const backendUrl = new URL(
   process.env.BACKEND_URL || `http://localhost:${port}`,
 )
-const allowedOrigins = new Set([clientUrl.origin, backendUrl.origin])
+const allowedOrigins = buildAllowedOrigins([clientUrl, backendUrl])
 const server = createServer(app)
-initializeSeatReservations(server, clientUrl.origin)
+initializeSeatReservations(server, allowedOrigins)
 
 app.use(securityHeaders)
 app.use(
   cors({
-    origin: clientUrl.origin,
+    origin: (origin, callback) => {
+      callback(null, !origin || allowedOrigins.has(origin))
+    },
     credentials: true,
   }),
 )

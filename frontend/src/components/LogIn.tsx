@@ -31,7 +31,7 @@ export default function LogIn() {
               </p>
             </div>
             <p className="text-[0.65rem] font-medium uppercase tracking-[0.22em] text-muted">
-              Matchday Booking Engine <span className="mx-2 text-champagne/50">/</span>{" "}
+              Veloce Pitch <span className="mx-2 text-champagne/50">/</span>{" "}
               Matchday reservations
             </p>
           </div>
@@ -46,17 +46,18 @@ export default function LogIn() {
               Choose an account type
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              Choose the account you want to access.
+              Select the account portal you would like to enter.
             </p>
           </div>
 
           <div className="mt-8 grid gap-3.5">
             <NavLink
               to="user_login"
+              state={location.state}
               className="luxury-card-interactive group flex items-center justify-between gap-4 rounded-2xl border border-border-subtle bg-surface/80 p-4 text-left sm:p-5"
             >
               <span className="flex min-w-0 items-center gap-4">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center border border-champagne/25 bg-background text-xs font-semibold tracking-widest text-champagne transition-colors group-hover:bg-champagne group-hover:text-background">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-champagne/25 bg-background text-xs font-semibold tracking-widest text-champagne transition-colors group-hover:bg-champagne group-hover:text-background">
                   01
                 </span>
                 <span>
@@ -75,10 +76,11 @@ export default function LogIn() {
 
             <NavLink
               to="admin_login"
+              state={location.state}
               className="luxury-card-interactive group flex items-center justify-between gap-4 rounded-2xl border border-border-subtle bg-surface/80 p-4 text-left sm:p-5"
             >
               <span className="flex min-w-0 items-center gap-4">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center border border-champagne/25 bg-background text-xs font-semibold tracking-widest text-champagne transition-colors group-hover:bg-champagne group-hover:text-background">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-champagne/25 bg-background text-xs font-semibold tracking-widest text-champagne transition-colors group-hover:bg-champagne group-hover:text-background">
                   02
                 </span>
                 <span>
@@ -97,9 +99,10 @@ export default function LogIn() {
           </div>
 
           <p className="mt-8 border-t border-border-subtle pt-6 text-center text-sm text-muted">
-            New to Matchday Booking Engine?{" "}
+            New to Veloce Pitch?{" "}
             <NavLink
               to="/signup"
+              state={location.state}
               className="font-semibold text-champagne hover:text-beige hover:underline!"
             >
               Create an account

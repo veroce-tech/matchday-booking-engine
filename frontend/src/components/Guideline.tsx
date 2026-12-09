@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom"
-import matchdayImage from "../assets/football_on_pitch.jpg"
+import matchdayImage from "../assets/matchday-pitch.jpg"
 
 const steps = [
   {
@@ -12,7 +12,7 @@ const steps = [
     number: "02",
     title: "Select your seats",
     description:
-      "Choose a seating category, then select from the seats currently available for that match.",
+      "Choose a seating category, then select from the seats currently available on the live stadium map.",
   },
   {
     number: "03",
@@ -36,12 +36,12 @@ export default function Guideline() {
         </div>
         <p className="max-w-xl text-sm leading-7 text-text-muted sm:text-base">
           Find the match that suits you, review your seating options, and
-          confirm your reservation with the details in view.
+          confirm your reservation with every detail in view.
         </p>
       </header>
 
-      <section className="py-9 sm:py-11" aria-labelledby="reservation-steps">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <section className="py-10 sm:py-12" aria-labelledby="reservation-steps">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-champagne">
               A straightforward process
@@ -60,7 +60,7 @@ export default function Guideline() {
 
         <div className="grid gap-4 md:grid-cols-3">
           {steps.map(({ number, title, description }) => (
-            <article key={number} className="luxury-card min-h-52 p-5 sm:p-6">
+            <article key={number} className="luxury-card min-h-52 p-6">
               <p className="text-xs font-semibold tracking-[0.16em] text-champagne">
                 {number}
               </p>
@@ -76,10 +76,10 @@ export default function Guideline() {
       </section>
 
       <section
-        className="grid gap-6 border-t border-border-subtle pt-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-stretch"
+        className="grid gap-6 border-t border-border-subtle pt-9 lg:grid-cols-[0.9fr_1.1fr] lg:items-stretch"
         aria-label="Reservation details"
       >
-        <aside className="luxury-card p-6 sm:p-7">
+        <aside className="luxury-card p-6 sm:p-8">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-champagne">
             Before you reserve
           </p>
@@ -92,45 +92,45 @@ export default function Guideline() {
                 Booking window
               </dt>
               <dd className="mt-1 text-sm leading-6 text-text-muted">
-                Reservations close within 48 hours of kickoff.
+                Reservations close 48 hours before kickoff. Confirmed
+                reservations may be cancelled any time prior to kickoff.
               </dd>
             </div>
             <div className="py-4">
               <dt className="text-sm font-semibold text-beige">Seat prices</dt>
               <dd className="mt-1 text-sm leading-6 text-text-muted">
-                Prices range from $0.05 to $0.10 per seat, depending on tier.
+                Prices range from $0.05 to $0.10 per seat depending on tier, with
+                up to six seats per reservation.
               </dd>
             </div>
             <div className="py-4 last:pb-0">
-              <dt className="text-sm font-semibold text-beige">
-                Payment
-              </dt>
+              <dt className="text-sm font-semibold text-beige">Payment</dt>
               <dd className="mt-1 text-sm leading-6 text-text-muted">
                 No online payment is collected. Confirming a reservation holds
-                your selected seats.
+                your selected seats directly under your account.
               </dd>
             </div>
           </dl>
         </aside>
 
-        <figure className="relative min-h-64 overflow-hidden rounded-2xl border border-border-subtle bg-surface">
+        <figure className="relative min-h-72 overflow-hidden rounded-2xl border border-border bg-surface">
           <img
             src={matchdayImage}
-            alt="A soccer field prepared for matchday"
+            alt="A private pitch-side hospitality lounge overlooking a manicured soccer pitch"
             loading="lazy"
             className="absolute inset-0 h-full w-full object-cover"
           />
           <div
-            className="absolute inset-0 bg-linear-to-t from-background/90 via-background/10 to-transparent"
+            className="absolute inset-0 bg-linear-to-t from-background/90 via-background/15 to-transparent"
             aria-hidden="true"
           />
-          <figcaption className="absolute inset-x-0 bottom-0 px-5 pb-5 pt-14 text-sm font-medium text-beige sm:px-7 sm:pb-7">
+          <figcaption className="absolute inset-x-0 bottom-0 px-6 pb-6 pt-14 text-sm font-medium text-beige sm:px-8 sm:pb-7">
             Make room for a matchday worth remembering.
           </figcaption>
         </figure>
       </section>
 
-      <div className="mt-8 flex flex-wrap gap-3 border-t border-border-subtle pt-7">
+      <div className="mt-9 flex flex-wrap gap-3 border-t border-border-subtle pt-8">
         <Link to="/fixtures" className="luxury-button luxury-button-primary">
           Browse fixtures <span aria-hidden="true">↗</span>
         </Link>

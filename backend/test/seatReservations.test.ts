@@ -3,8 +3,21 @@ import test from "node:test"
 import { randomUUID } from "node:crypto"
 import {
   claimSeatLocksForBooking,
+  isAllowedSocketOrigin,
   releaseBookingClaims,
 } from "../src/realtime/seatReservations.js"
+
+test("socket origin check permits same-origin requests without Origin and rejects untrusted origins", () => {
+  const allowedOrigins = new Set([
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+  ])
+
+  assert.equal(isAllowedSocketOrigin(undefined, allowedOrigins), true)
+  assert.equal(isAllowedSocketOrigin("http://localhost:5173", allowedOrigins), true)
+  assert.equal(isAllowedSocketOrigin("http://127.0.0.1:5173", allowedOrigins), true)
+  assert.equal(isAllowedSocketOrigin("https://untrusted.example", allowedOrigins), false)
+})
 
 test("booking claims prevent concurrent reservations of the same seat", () => {
   const fixtureId = randomUUID()

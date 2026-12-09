@@ -1,6 +1,12 @@
 import { useState, type SubmitEvent } from "react"
 import { useAuth, type Fixture } from "../context/AuthContext"
+import useCurrentTime from "../hooks/useCurrentTime"
+import {
+  getFixtureTimingMessage,
+  getFixtureTimingStatus,
+} from "../utils/fixtureTiming"
 import ConfirmDialog from "./ConfirmDialog"
+import { CalendarIcon, MapPinIcon } from "./ui/Icons"
 
 interface FixtureDraft {
   competition: string
@@ -60,6 +66,7 @@ const getFixtureDate = (date: string) => {
 
 export default function ManageFixtures() {
   const { fixtures, loadingFixtures, refreshFixtures } = useAuth()
+  const now = useCurrentTime()
   const [draft, setDraft] = useState<FixtureDraft>(emptyDraft)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [serverError, setServerError] = useState("")
@@ -149,7 +156,9 @@ export default function ManageFixtures() {
 
   const requestDelete = (fixture: Fixture) => {
     if (!fixture._id) {
-      setServerError("This match cannot be removed because its ID is unavailable.")
+      setServerError(
+        "This match cannot be removed because its ID is unavailable.",
+      )
       return
     }
     setServerError("")
@@ -160,7 +169,9 @@ export default function ManageFixtures() {
   const confirmDelete = async () => {
     const fixtureId = fixtureToDelete?._id
     if (!fixtureId) {
-      setServerError("This match cannot be removed because its ID is unavailable.")
+      setServerError(
+        "This match cannot be removed because its ID is unavailable.",
+      )
       setFixtureToDelete(null)
       return
     }
@@ -254,28 +265,32 @@ export default function ManageFixtures() {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
-      <section>
+      <header className="border-b border-border-subtle pb-8">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne">
           Administration
         </p>
-        <h1 className="mt-3 font-display text-4xl font-semibold text-beige">
+        <h1 className="mt-3 font-display text-4xl font-semibold text-beige sm:text-5xl">
           Manage matches
         </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-text-muted">
-          Add matches, refine their details, or remove them from the schedule.
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-text-muted sm:text-base">
+          Add upcoming matches, refine kickoff or venue details, or remove
+          unbooked matches from the schedule.
         </p>
-      </section>
+      </header>
 
-      <section className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+      <section className="mt-9 grid gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
         <form
           onSubmit={requestSave}
-          className="luxury-card h-fit space-y-5 p-6 sm:p-8"
+          className="luxury-card h-fit space-y-5 p-6 sm:p-8 lg:sticky lg:top-28"
         >
           <div>
-            <h2 className="font-display text-xl font-semibold text-beige">
+            <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-champagne">
+              {editingId ? "Editing schedule entry" : "New schedule entry"}
+            </p>
+            <h2 className="mt-2 font-display text-2xl font-semibold text-beige">
               {editingId ? "Edit match" : "Add a match"}
             </h2>
-            <p className="mt-2 text-sm text-text-muted">
+            <p className="mt-1.5 text-sm text-text-muted">
               Enter the match details below.
             </p>
           </div>
@@ -286,7 +301,7 @@ export default function ManageFixtures() {
               ["home", "Home team"],
               ["away", "Away team"],
               ["date", "Date"],
-              ["time", "Time"],
+              ["time", "Time (UTC)"],
               ["venue", "Venue"],
             ] as const
           ).map(([field, label]) => (
@@ -304,7 +319,7 @@ export default function ManageFixtures() {
                   disabled={submitting}
                   value={draft[field]}
                   onChange={(event) => updateDraft(field, event.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-beige outline-none transition focus:border-champagne focus:ring-4 focus:ring-champagne/15"
+                  className="luxury-input"
                 >
                   <option value="" disabled>
                     Choose a venue
@@ -333,14 +348,14 @@ export default function ManageFixtures() {
                   disabled={submitting}
                   value={draft[field]}
                   onChange={(event) => updateDraft(field, event.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-beige outline-none transition placeholder:text-muted focus:border-champagne focus:ring-4 focus:ring-champagne/15"
+                  className="luxury-input"
                 />
               )}
             </div>
           ))}
 
           {serverError && (
-            <p role="alert" className="text-sm text-champagne">
+            <p role="alert" className="text-sm text-error">
               {serverError}
             </p>
           )}
@@ -350,11 +365,11 @@ export default function ManageFixtures() {
             </p>
           )}
 
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-3 pt-1">
             <button
               type="submit"
               disabled={submitting}
-              className="luxury-button luxury-button-primary px-5 disabled:cursor-not-allowed disabled:opacity-50"
+              className="luxury-button luxury-button-primary px-6"
             >
               {submitting
                 ? "Saving match..."
@@ -376,9 +391,17 @@ export default function ManageFixtures() {
         </form>
 
         <div>
-          <h2 className="font-display text-xl font-semibold text-beige">
-            Current matches
-          </h2>
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="font-display text-2xl font-semibold text-beige">
+              Current matches
+            </h2>
+            {fixtures && (
+              <span className="rounded-full border border-border px-3 py-1 text-xs tabular-nums text-text-muted">
+                {fixtures.length} total
+              </span>
+            )}
+          </div>
+
           {loadingFixtures ? (
             <p className="mt-4 text-sm text-text-muted" role="status">
               Loading the match schedule...
@@ -392,52 +415,74 @@ export default function ManageFixtures() {
               No matches are on the schedule at this time.
             </p>
           ) : (
-            <ul className="mt-4 space-y-3">
-              {fixtures.map((fixture, index) => (
-                <li
-                  key={
-                    fixture._id ??
-                    `${fixture.home}-${fixture.away}-${fixture.date}-${index}`
-                  }
-                  className="luxury-card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0">
-                    <h3 className="font-semibold text-beige">
-                      {fixture.home} <span className="text-text-muted">vs</span>{" "}
-                      {fixture.away}
-                    </h3>
-                    <p className="mt-1 text-sm text-text-muted">
-                      {fixture.competition} · {getFixtureDate(fixture.date)} ·{" "}
-                      {fixture.time}
-                    </p>
-                    <p className="mt-1 text-sm text-text-muted">
-                      {fixture.venue}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => beginEditing(fixture)}
-                      disabled={
-                        !fixture._id || submitting || deletingId === fixture._id
-                      }
-                      className="rounded-lg border border-border px-3 py-2 text-sm text-beige transition-colors hover:border-champagne disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => requestDelete(fixture)}
-                      disabled={
-                        !fixture._id || submitting || deletingId === fixture._id
-                      }
-                      className="rounded-lg border border-border px-3 py-2 text-sm text-beige transition-colors hover:border-champagne disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {deletingId === fixture._id ? "Removing..." : "Remove"}
-                    </button>
-                  </div>
-                </li>
-              ))}
+            <ul className="mt-5 space-y-3">
+              {fixtures.map((fixture, index) => {
+                const status = getFixtureTimingStatus(fixture, now)
+                return (
+                  <li
+                    key={
+                      fixture._id ??
+                      `${fixture.home}-${fixture.away}-${fixture.date}-${index}`
+                    }
+                    className="luxury-card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full border border-champagne/30 bg-champagne/10 px-2.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-champagne">
+                          {fixture.competition}
+                        </span>
+                        <span className="text-[0.68rem] text-text-muted">
+                          {getFixtureTimingMessage(status)}
+                        </span>
+                      </div>
+                      <h3 className="mt-2.5 font-display text-lg font-semibold text-beige">
+                        {fixture.home}{" "}
+                        <span className="px-1 font-sans text-xs font-normal text-champagne">
+                          vs
+                        </span>{" "}
+                        {fixture.away}
+                      </h3>
+                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-muted">
+                        <span className="inline-flex items-center gap-1.5">
+                          <CalendarIcon className="h-3.5 w-3.5 text-champagne" />
+                          {getFixtureDate(fixture.date)} · {fixture.time}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <MapPinIcon className="h-3.5 w-3.5 text-champagne" />
+                          {fixture.venue}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => beginEditing(fixture)}
+                        disabled={
+                          !fixture._id ||
+                          submitting ||
+                          deletingId === fixture._id
+                        }
+                        className="luxury-button luxury-button-secondary luxury-button-compact px-4"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => requestDelete(fixture)}
+                        disabled={
+                          !fixture._id ||
+                          submitting ||
+                          deletingId === fixture._id
+                        }
+                        className="luxury-button luxury-button-secondary luxury-button-compact px-4"
+                      >
+                        {deletingId === fixture._id ? "Removing..." : "Remove"}
+                      </button>
+                    </div>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </div>
