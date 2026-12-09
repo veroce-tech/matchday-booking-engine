@@ -8,7 +8,7 @@
     "test": "tsx --test test/*.test.ts",
     "dev": "tsx watch src/server.ts",
     "lint": "oxlint",
-    "build": "tsc",
+    "build": "tsc -b",
     "migrate": "tsx src/scripts/migrate.ts",
     "seed": "tsx src/scripts/seedFixtures.ts",
     "start": "node dist/server.js"
@@ -34,6 +34,6 @@
     "@types/nodemailer": "^8.0.2",
     "oxlint": "^1.97.0",
     "tsx": "^4.23.15",
-    "typescript": "6.0.3"
+    "typescript": "7.0.2"
   }
 }
