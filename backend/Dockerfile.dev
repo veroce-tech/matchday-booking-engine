@@ -17,5 +17,6 @@ RUN --mount=type=cache,target=/pnpm/store \
 
 # Source arrives via the bind mount in docker-compose.yml; no COPY needed for development.
 WORKDIR /app/backend
+
 EXPOSE 5000
 CMD ["pnpm", "dev"]

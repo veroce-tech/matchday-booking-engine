@@ -27,9 +27,9 @@
     "@vitejs/devtools-vite": "^0.9.1",
     "@vitejs/plugin-react": "^6.3.1",
     "babel-plugin-react-compiler": "^1.0.0",
-    "oxlint": "^1.96.0",
+    "oxlint": "^1.97.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   }
 }
