@@ -34,6 +34,11 @@ export const createRateLimit = ({
     let bucket = buckets.get(clientKey)
     if (!bucket || bucket.resetAt <= now) {
       if (!bucket && buckets.size >= MAX_TRACKED_CLIENTS) {
+        for (const [key, entry] of buckets) {
+          if (entry.resetAt <= now) buckets.delete(key)
+        }
+      }
+      if (!bucket && buckets.size >= MAX_TRACKED_CLIENTS) {
         res.status(503).json({
           message:
             "Account services are temporarily busy. Please try again shortly.",

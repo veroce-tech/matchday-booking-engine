@@ -92,7 +92,7 @@ export default function Guideline() {
                 Booking window
               </dt>
               <dd className="mt-1 text-sm leading-6 text-text-muted">
-                Reservations close 48 hours before kickoff. Confirmed
+                Reservations close 72 hours before kickoff. Confirmed
                 reservations may be cancelled any time prior to kickoff.
               </dd>
             </div>

@@ -78,7 +78,7 @@ function Layout() {
           </div>
           <div className="mt-8 flex flex-col justify-between gap-3 border-t border-border-subtle pt-5 text-[0.7rem] uppercase tracking-[0.16em] text-text-muted/80 sm:flex-row sm:items-center">
             <p>Veloce Pitch · Matchday Booking Engine</p>
-            <p>Reservations close 48 hours before kickoff</p>
+            <p>Reservations close 72 hours before kickoff</p>
           </div>
         </div>
       </footer>

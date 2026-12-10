@@ -148,14 +148,22 @@ export const getFixtureSeats = async (req: Request, res: Response) => {
       .json({ message: "The selected match is invalid." })
   }
 
-  const fixture = await Fixture.findById(fixtureId).select("soldSeats")
-  if (!fixture) {
-    return res
-      .status(404)
-      .json({ message: "We could not find the requested match." })
-  }
+  try {
+    const fixture = await Fixture.findById(fixtureId).select("soldSeats")
+    if (!fixture) {
+      return res
+        .status(404)
+        .json({ message: "We could not find the requested match." })
+    }
 
-  return res.status(200).json({ occupiedSeats: fixture.soldSeats })
+    return res.status(200).json({ occupiedSeats: fixture.soldSeats })
+  } catch (error) {
+    console.error("Fixture seat availability retrieval failed:", error)
+    return res.status(500).json({
+      message:
+        "We could not load seat availability for this match. Please try again shortly.",
+    })
+  }
 }
 
 export const getBookingDetails = async (req: Request, res: Response) => {
@@ -366,7 +374,7 @@ export const createBooking = async (req: Request, res: Response) => {
     if (attempt.kind === "timing") {
       const message =
         attempt.status === "booking-closed"
-          ? "Ticket sales close 48 hours before kickoff."
+          ? "Ticket sales close 72 hours before kickoff."
           : attempt.status === "in-progress"
             ? "This match is already in progress."
             : attempt.status === "finished"

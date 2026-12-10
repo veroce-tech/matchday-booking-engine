@@ -19,7 +19,7 @@ const questions = [
   {
     question: "When do reservations close?",
     answer:
-      "Reservations remain open until 48 hours before kickoff. Ticket sales close within 48 hours of the match.",
+      "Reservations remain open until 72 hours before kickoff. Ticket sales close within 72 hours of the match.",
   },
   {
     question: "Are seats held while I review my selection?",

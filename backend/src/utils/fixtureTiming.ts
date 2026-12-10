@@ -1,4 +1,4 @@
-export const BOOKING_CUTOFF_MS = 48 * 60 * 60 * 1000
+export const BOOKING_CUTOFF_MS = 72 * 60 * 60 * 1000
 export const MATCH_DURATION_MS = 120 * 60 * 1000
 
 export type FixtureTimingStatus =

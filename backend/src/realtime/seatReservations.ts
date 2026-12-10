@@ -11,6 +11,10 @@ import {
   getJwtSecret,
   isPrivilegedAdminEmail,
 } from "../utils/auth.js"
+import {
+  getFixtureTimingStatus,
+  type FixtureTimingStatus,
+} from "../utils/fixtureTiming.js"
 
 const SEAT_LOCK_TTL_MS = 5 * 60 * 1000
 const SEAT_ACTION_WINDOW_MS = 60 * 1000
@@ -153,6 +157,19 @@ const releaseSocketLocks = (socket: SeatSocket) => {
   }
 }
 
+const getTimingUnavailableMessage = (status: FixtureTimingStatus): string => {
+  switch (status) {
+    case "booking-closed":
+      return "Ticket sales close 72 hours before kickoff."
+    case "in-progress":
+      return "This match is already in progress."
+    case "finished":
+      return "This match has finished."
+    default:
+      return "This match is unavailable for booking."
+  }
+}
+
 const lockSeat = async (
   socket: SeatSocket,
   fixtureId: string,
@@ -163,11 +180,18 @@ const lockSeat = async (
 
   clearExpiredLocks()
 
-  const isOccupied = await Fixture.exists({
-    _id: fixtureId,
-    soldSeats: seatId,
-  })
-  if (isOccupied) {
+  const fixture = await Fixture.findById(fixtureId).select("date time soldSeats")
+  if (!fixture) {
+    return { ok: false, message: "We could not find this match." }
+  }
+
+  const timingStatus = getFixtureTimingStatus(fixture.date, fixture.time)
+  if (timingStatus !== "available") {
+    releaseSocketLocks(socket)
+    return { ok: false, message: getTimingUnavailableMessage(timingStatus) }
+  }
+
+  if (fixture.soldSeats.includes(seatId)) {
     return { ok: false, message: "This seat has already been reserved." }
   }
 
@@ -339,9 +363,18 @@ export const initializeSeatReservations = (
 
       const fixtureId = new Types.ObjectId(parsed.data.matchId).toString()
       try {
-        const fixtureExists = await Fixture.exists({ _id: fixtureId })
-        if (!fixtureExists) {
+        const fixture = await Fixture.findById(fixtureId).select("date time")
+        if (!fixture) {
           acknowledge({ ok: false, message: "We could not find this match." })
+          return
+        }
+
+        const timingStatus = getFixtureTimingStatus(fixture.date, fixture.time)
+        if (timingStatus !== "available") {
+          acknowledge({
+            ok: false,
+            message: getTimingUnavailableMessage(timingStatus),
+          })
           return
         }
 

@@ -21,7 +21,7 @@ const PRIVILEGED_ADMIN_EMAILS = new Set([
 ])
 
 export const isPrivilegedAdminEmail = (email: string) =>
-  PRIVILEGED_ADMIN_EMAILS.has(email)
+  PRIVILEGED_ADMIN_EMAILS.has(email.trim().toLowerCase())
 
 export const getJwtSecret = () => {
   const secret = process.env.JWT_SECRET

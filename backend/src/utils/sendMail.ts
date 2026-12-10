@@ -135,10 +135,12 @@ export const sendAdminApprovalEmail = async (
     </html>
   `
 
+  const safeEmailSubject = userEmail.replace(/[\r\n]+/g, " ")
+
   await transporter.sendMail({
     from: `"Matchday Booking Engine | Administrator Services" <${emailSender}>`,
     to: emailTo,
-    subject: `Administrator access request: ${userEmail}`,
+    subject: `Administrator access request: ${safeEmailSubject}`,
     html: htmlContent,
   })
 }

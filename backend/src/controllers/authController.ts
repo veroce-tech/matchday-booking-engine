@@ -203,7 +203,12 @@ export const signUp = async (req: Request, res: Response) => {
       })
     }
 
-    const name = (username || email.split("@")[0]).slice(0, 64)
+    const fallbackName =
+      email
+        .split("@")[0]
+        .replace(/[^A-Za-z0-9.]/g, "")
+        .slice(0, 64) || "guest"
+    const name = (username || fallbackName).slice(0, 64)
     if (!isValidName(name)) {
       return res.status(400).json({
         errors: { username: [NAME_VALIDATION_MESSAGE] },
@@ -241,7 +246,7 @@ export const signUp = async (req: Request, res: Response) => {
       }
 
       const { token, tokenHash } = createAdminApprovalToken()
-      await User.create({
+      const pendingAdmin = await User.create({
         username: name,
         email,
         passwordHash,
@@ -255,6 +260,9 @@ export const signUp = async (req: Request, res: Response) => {
         await sendAdminApprovalEmail(email, token)
       } catch (error) {
         console.error("Admin approval email could not be sent:", error)
+        pendingAdmin.adminApprovalTokenHash = undefined
+        pendingAdmin.adminApprovalExpiresAt = undefined
+        await pendingAdmin.save()
         return res.status(202).json({
           message:
             "Your administrator access request is awaiting review, but we could not send the review email. Please try again later to request another email.",
@@ -500,6 +508,7 @@ export const completePasswordReset = async (req: Request, res: Response) => {
       })
     }
 
+    clearAuthCookie(res)
     return res.status(200).json({
       message:
         "Your password has been updated. You may now sign in with your new password.",
