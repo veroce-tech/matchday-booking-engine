@@ -27,9 +27,9 @@ const questions = [
       "Yes. Once selected while connected to live availability, seats are held temporarily for up to five minutes until you confirm or deselect them.",
   },
   {
-    question: "Is payment collected online?",
+    question: "How is payment handled?",
     answer:
-      "No. Confirming a reservation secures your selected seats directly under your account without online payment.",
+      "Reservations settle in USD through the Safepay Sandbox checkout flow (test environment only; no real-money transactions occur).",
   },
   {
     question: "Can I cancel a confirmed reservation?",

@@ -106,8 +106,8 @@ export default function Guideline() {
             <div className="py-4 last:pb-0">
               <dt className="text-sm font-semibold text-beige">Payment</dt>
               <dd className="mt-1 text-sm leading-6 text-text-muted">
-                No online payment is collected. Confirming a reservation holds
-                your selected seats directly under your account.
+                Checkout is powered by Safepay Sandbox in USD (test environment
+                only, with zero real-money charges).
               </dd>
             </div>
           </dl>

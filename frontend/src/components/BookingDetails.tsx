@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
+import useCurrentTime from "../hooks/useCurrentTime"
+import {
+  formatFixtureKickoffDate,
+  formatFixtureKickoffTime,
+  getFixtureTimingStatus,
+} from "../utils/fixtureTiming"
 import ConfirmDialog from "./ConfirmDialog"
 import { CalendarIcon, MapPinIcon } from "./ui/Icons"
 
@@ -12,13 +18,17 @@ interface ReservationFixture {
   venue: string
 }
 
+type BookingStatus = "pending" | "confirmed" | "cancelled" | "failed"
+
 interface Reservation {
   _id: string
   category: string
   seats: string[]
   unitPriceCents: number
   totalCents: number
-  status: "confirmed" | "cancelled"
+  status: BookingStatus
+  paymentStatus?: string
+  safepayTracker?: string | null
   createdAt: string
   cancelledAt: string | null
   fixture: ReservationFixture | null
@@ -56,6 +66,8 @@ const parseReservation = (value: unknown): Reservation | null => {
     unitPriceCents,
     totalCents,
     status,
+    paymentStatus,
+    safepayTracker,
     createdAt,
     cancelledAt,
     fixture,
@@ -70,7 +82,10 @@ const parseReservation = (value: unknown): Reservation | null => {
     !Number.isInteger(unitPriceCents) ||
     typeof totalCents !== "number" ||
     !Number.isInteger(totalCents) ||
-    (status !== "confirmed" && status !== "cancelled") ||
+    (status !== "pending" &&
+      status !== "confirmed" &&
+      status !== "cancelled" &&
+      status !== "failed") ||
     !isString(createdAt) ||
     Number.isNaN(Date.parse(createdAt)) ||
     (cancelledAt !== null &&
@@ -86,6 +101,10 @@ const parseReservation = (value: unknown): Reservation | null => {
     unitPriceCents,
     totalCents,
     status,
+    ...(typeof paymentStatus === "string" ? { paymentStatus } : {}),
+    ...(typeof safepayTracker === "string" || safepayTracker === null
+      ? { safepayTracker }
+      : {}),
     createdAt,
     cancelledAt,
     fixture: parsedFixture,
@@ -112,6 +131,7 @@ const formatCategory = (category: string) =>
 
 export default function BookingDetails() {
   const { bookingId } = useParams()
+  const now = useCurrentTime()
   const [reservation, setReservation] = useState<Reservation | null>(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -245,8 +265,15 @@ export default function BookingDetails() {
                     <span>{reservation.fixture.competition}</span>
                     <span className="inline-flex items-center gap-1.5">
                       <CalendarIcon className="h-4 w-4 text-champagne" />
-                      {formatDate(reservation.fixture.date)} ·{" "}
-                      {reservation.fixture.time}
+                      {formatFixtureKickoffDate(
+                        reservation.fixture.date,
+                        reservation.fixture.time,
+                      )}{" "}
+                      ·{" "}
+                      {formatFixtureKickoffTime(
+                        reservation.fixture.date,
+                        reservation.fixture.time,
+                      )}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <MapPinIcon className="h-4 w-4 text-champagne" />
@@ -263,7 +290,9 @@ export default function BookingDetails() {
                 className={`rounded-full border px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.14em] ${
                   reservation.status === "confirmed"
                     ? "border-success/40 bg-success/10 text-success"
-                    : "border-border text-text-muted"
+                    : reservation.status === "pending"
+                      ? "border-champagne/40 bg-champagne/10 text-champagne"
+                      : "border-border text-text-muted"
                 }`}
               >
                 {reservation.status}
@@ -328,10 +357,22 @@ export default function BookingDetails() {
                   {formatPrice(reservation.totalCents)}
                 </dd>
                 <p className="mt-1 text-xs text-text-muted">
-                  {formatPrice(reservation.unitPriceCents)} per seat · no
-                  payment collected
+                  {formatPrice(reservation.unitPriceCents)} per seat ·{" "}
+                  {reservation.paymentStatus
+                    ? `Payment: ${reservation.paymentStatus} (USD)`
+                    : "Safepay Sandbox (USD)"}
                 </p>
               </div>
+              {reservation.safepayTracker && (
+                <div className="sm:col-span-2">
+                  <dt className="text-[0.65rem] uppercase tracking-[0.14em] text-text-muted">
+                    Safepay tracker
+                  </dt>
+                  <dd className="mt-1 break-all font-mono text-xs text-champagne">
+                    {reservation.safepayTracker}
+                  </dd>
+                </div>
+              )}
             </dl>
 
             {error && (
@@ -345,18 +386,63 @@ export default function BookingDetails() {
               </p>
             )}
 
-            {reservation.status === "confirmed" && (
-              <div className="mt-8 border-t border-border-subtle pt-6">
-                <button
-                  type="button"
-                  onClick={() => setShowCancelConfirm(true)}
-                  disabled={submitting}
-                  className="luxury-button luxury-button-secondary"
-                >
-                  Cancel reservation
-                </button>
-              </div>
-            )}
+            {(() => {
+              const timingStatus = reservation.fixture
+                ? getFixtureTimingStatus(reservation.fixture, now)
+                : "unavailable"
+              const isPreKickoff =
+                timingStatus === "available" || timingStatus === "booking-closed"
+              const canCompletePending =
+                reservation.status === "pending" &&
+                (reservation.paymentStatus === "pending" ||
+                  reservation.paymentStatus === "unpaid" ||
+                  !reservation.paymentStatus) &&
+                isPreKickoff
+              const canCancel =
+                isPreKickoff &&
+                ((reservation.status === "confirmed" &&
+                  reservation.paymentStatus === "paid") ||
+                  (reservation.status === "pending" &&
+                    (reservation.paymentStatus === "pending" ||
+                      reservation.paymentStatus === "unpaid" ||
+                      !reservation.paymentStatus)))
+
+              if (
+                reservation.status !== "confirmed" &&
+                reservation.status !== "pending"
+              ) {
+                return null
+              }
+
+              return (
+                <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-border-subtle pt-6">
+                  {canCompletePending && reservation.safepayTracker && (
+                    <Link
+                      to={`/checkout/safepay?bookingId=${encodeURIComponent(reservation._id)}&tracker=${encodeURIComponent(reservation.safepayTracker)}`}
+                      className="luxury-button luxury-button-primary"
+                    >
+                      Complete Safepay checkout
+                    </Link>
+                  )}
+                  {canCancel ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowCancelConfirm(true)}
+                      disabled={submitting}
+                      className="luxury-button luxury-button-secondary"
+                    >
+                      Cancel reservation
+                    </button>
+                  ) : (
+                    <p className="text-xs text-text-muted">
+                      {!isPreKickoff
+                        ? "Cancellation is closed once kickoff begins."
+                        : "This reservation cannot be cancelled in its current payment state."}
+                    </p>
+                  )}
+                </div>
+              )
+            })()}
           </div>
         </section>
       ) : null}

@@ -1,4 +1,4 @@
-import { type User } from "./AuthContext"
+import type { User } from "./AuthContext"
 
 export default function validateUserCredentials(data: unknown): User {
   if (typeof data !== "object" || data === null || Array.isArray(data)) {

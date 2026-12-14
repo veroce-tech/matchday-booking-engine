@@ -12,6 +12,7 @@ export interface FixtureScheduleLike {
 
 export const BOOKING_CUTOFF_MS = 72 * 60 * 60 * 1000
 export const MATCH_DURATION_MS = 120 * 60 * 1000
+export const POST_MATCH_RETENTION_MS = 12 * 60 * 60 * 1000
 
 const padTwo = (value: number) => String(value).padStart(2, "0")
 
@@ -136,10 +137,43 @@ export const getFixtureTimingMessage = (
     case "in-progress":
       return "Match in progress"
     case "finished":
-      return "Match finished"
+      return "Match Ended"
     case "unavailable":
       return "Match time unavailable"
     case "available":
       return "Tickets available"
   }
+}
+
+export const isFixtureVisibleInActiveSchedule = (
+  fixture: FixtureScheduleLike,
+  now = Date.now(),
+): boolean => {
+  const kickoff = parseFixtureKickoffUtc(fixture.date, fixture.time)
+  if (kickoff === null) return true
+  return now <= kickoff + MATCH_DURATION_MS + POST_MATCH_RETENTION_MS
+}
+
+export const getDefaultBookableFixtureKey = <T extends FixtureScheduleLike>(
+  options: ReadonlyArray<{ key: string; fixture: T }>,
+  now = Date.now(),
+): string => {
+  let closestKey = ""
+  let closestCutoff = Number.POSITIVE_INFINITY
+
+  for (const option of options) {
+    if (getFixtureTimingStatus(option.fixture, now) !== "available") continue
+    const kickoff = parseFixtureKickoffUtc(
+      option.fixture.date,
+      option.fixture.time,
+    )
+    if (kickoff === null) continue
+    const cutoff = kickoff - BOOKING_CUTOFF_MS
+    if (cutoff < closestCutoff) {
+      closestCutoff = cutoff
+      closestKey = option.key
+    }
+  }
+
+  return closestKey || (options[0]?.key ?? "")
 }

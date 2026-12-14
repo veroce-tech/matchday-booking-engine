@@ -1,6 +1,14 @@
 import { Document, Schema, Types, model } from "mongoose"
 
 export type BookingCategory = "pitch-side" | "lower-tier" | "upper-tier"
+export type BookingStatus = "pending" | "confirmed" | "cancelled" | "failed"
+export type PaymentStatus =
+  | "unpaid"
+  | "pending"
+  | "paid"
+  | "failed"
+  | "refunded"
+  | "cancelled"
 
 export interface IBookingFixtureSnapshot {
   competition: string
@@ -21,7 +29,17 @@ export interface IBooking extends Document {
   totalCents: number
   idempotencyKey?: string
   requestHash?: string
-  status: "confirmed" | "cancelled"
+  status: BookingStatus
+  paymentStatus: PaymentStatus
+  paymentProvider?: "safepay"
+  paymentCurrency: "USD"
+  safepayTracker?: string
+  safepayToken?: string
+  safepayReference?: string
+  paymentOrderRef?: string
+  paymentMethod?: string
+  paidAt?: Date
+  processedWebhookEvents: string[]
   cancelledAt?: Date
   createdAt: Date
   updatedAt: Date
@@ -70,10 +88,30 @@ const bookingSchema = new Schema<IBooking>(
     requestHash: { type: String, match: /^[a-f\d]{64}$/ },
     status: {
       type: String,
-      enum: ["confirmed", "cancelled"],
+      enum: ["pending", "confirmed", "cancelled", "failed"],
       default: "confirmed",
       required: true,
     },
+    paymentStatus: {
+      type: String,
+      enum: ["unpaid", "pending", "paid", "failed", "refunded", "cancelled"],
+      default: "unpaid",
+      required: true,
+    },
+    paymentProvider: { type: String, enum: ["safepay"] },
+    paymentCurrency: {
+      type: String,
+      enum: ["USD"],
+      default: "USD",
+      required: true,
+    },
+    safepayTracker: { type: String, maxlength: 128 },
+    safepayToken: { type: String, maxlength: 256 },
+    safepayReference: { type: String, maxlength: 128 },
+    paymentOrderRef: { type: String, maxlength: 128 },
+    paymentMethod: { type: String, maxlength: 64 },
+    paidAt: { type: Date },
+    processedWebhookEvents: { type: [String], default: [] },
     cancelledAt: { type: Date },
   },
   { timestamps: true },
@@ -95,6 +133,13 @@ bookingSchema.index(
   {
     unique: true,
     partialFilterExpression: { idempotencyKey: { $type: "string" } },
+  },
+)
+bookingSchema.index(
+  { safepayTracker: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { safepayTracker: { $type: "string" } },
   },
 )
 

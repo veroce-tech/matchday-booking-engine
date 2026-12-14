@@ -13,6 +13,7 @@ import {
 } from "../controllers/authController.js"
 import {
   deleteFixture,
+  getFixtureHistory,
   getFixtures,
   newFixture,
   updateFixture,
@@ -25,6 +26,11 @@ import {
   getBookingHistory,
   getFixtureSeats,
 } from "../controllers/bookingController.js"
+import {
+  cancelPendingCheckout,
+  completeLocalSandboxPayment,
+  verifySafepayPayment,
+} from "../controllers/paymentController.js"
 import {
   apiRateLimit,
   accountRateLimit,
@@ -77,9 +83,23 @@ router.delete(
   deleteFixture,
 )
 router.get("/get_fixtures", getFixtures)
+router.get("/fixture/history", authenticate, requireAdmin, getFixtureHistory)
 router.get("/fixture/:fixtureId/seats", getFixtureSeats)
 router.get("/booking/history", authenticate, getBookingHistory)
 router.post("/booking", bookingRateLimit, authenticate, createBooking)
+router.get("/payment/verify", authenticate, verifySafepayPayment)
+router.post(
+  "/payment/cancel",
+  bookingRateLimit,
+  authenticate,
+  cancelPendingCheckout,
+)
+router.post(
+  "/payment/sandbox-complete",
+  bookingRateLimit,
+  authenticate,
+  completeLocalSandboxPayment,
+)
 router.get("/booking/:bookingId", authenticate, getBookingDetails)
 router.delete(
   "/booking/:bookingId",

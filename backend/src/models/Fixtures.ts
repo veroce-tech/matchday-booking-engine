@@ -9,6 +9,7 @@ export interface IFixture extends Document {
   venue: string
   soldSeats: string[]
   seatLockVersion: number
+  lastEditedAt?: Date
   createdAt: Date
   updatedAt: Date
 }
@@ -32,6 +33,7 @@ const fixtureSchema = new Schema<IFixture>(
       ],
     },
     seatLockVersion: { type: Number, default: 0, min: 0, select: false },
+    lastEditedAt: { type: Date },
   },
   { timestamps: true },
 )

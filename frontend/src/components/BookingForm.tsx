@@ -4,6 +4,9 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import { useAuth, type Fixture } from "../context/AuthContext"
 import useCurrentTime from "../hooks/useCurrentTime"
 import {
+  formatFixtureKickoffDate,
+  formatFixtureKickoffTime,
+  getDefaultBookableFixtureKey,
   getFixtureTimingMessage,
   getFixtureTimingStatus,
 } from "../utils/fixtureTiming"
@@ -104,16 +107,6 @@ const formatPrice = (cents: number) =>
     currency: "USD",
   })
 
-const formatFixtureDate = (date: string) => {
-  const parsedDate = new Date(date)
-  if (Number.isNaN(parsedDate.getTime())) return date
-
-  return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeZone: "UTC",
-  }).format(parsedDate)
-}
-
 const getFixtureKey = (fixture: Fixture, index: number) =>
   fixture._id ?? `${fixture.home}-${fixture.away}-${fixture.date}-${index}`
 
@@ -137,7 +130,7 @@ export default function BookingForm() {
     (option) => option.key === rawFixtureParam,
   )
     ? rawFixtureParam
-    : (fixtureOptions[0]?.key ?? "")
+    : getDefaultBookableFixtureKey(fixtureOptions, now)
 
   const selectedFixtureOption = fixtureOptions.find(
     (option) => option.key === activeFixtureKey,
@@ -553,6 +546,27 @@ export default function BookingForm() {
         return
       }
 
+      const checkoutUrl =
+        isRecord(data) && typeof data.checkoutUrl === "string"
+          ? data.checkoutUrl
+          : null
+
+      if (checkoutUrl) {
+        if (
+          checkoutUrl.startsWith("https://") ||
+          checkoutUrl.startsWith("http://")
+        ) {
+          window.location.assign(checkoutUrl)
+          return
+        }
+        if (checkoutUrl.startsWith("/")) {
+          navigate(checkoutUrl, {
+            state: { booking: data, fixture: selectedFixtureOption.fixture },
+          })
+          return
+        }
+      }
+
       navigate("/payment/success", {
         state: { booking: data, fixture: selectedFixtureOption.fixture },
       })
@@ -691,8 +705,15 @@ export default function BookingForm() {
               </label>
               {selectedFixtureOption && (
                 <span className="text-xs text-text-muted">
-                  {formatFixtureDate(selectedFixtureOption.fixture.date)} ·{" "}
-                  {selectedFixtureOption.fixture.time} UTC
+                  {formatFixtureKickoffDate(
+                    selectedFixtureOption.fixture.date,
+                    selectedFixtureOption.fixture.time,
+                  )}{" "}
+                  ·{" "}
+                  {formatFixtureKickoffTime(
+                    selectedFixtureOption.fixture.date,
+                    selectedFixtureOption.fixture.time,
+                  )}
                 </span>
               )}
             </div>
@@ -734,8 +755,15 @@ export default function BookingForm() {
               <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t border-border-subtle pt-4 text-xs text-text-secondary">
                 <span className="inline-flex items-center gap-1.5">
                   <CalendarIcon className="h-3.5 w-3.5 text-champagne" />
-                  {formatFixtureDate(selectedFixtureOption.fixture.date)} at{" "}
-                  {selectedFixtureOption.fixture.time}
+                  {formatFixtureKickoffDate(
+                    selectedFixtureOption.fixture.date,
+                    selectedFixtureOption.fixture.time,
+                  )}{" "}
+                  at{" "}
+                  {formatFixtureKickoffTime(
+                    selectedFixtureOption.fixture.date,
+                    selectedFixtureOption.fixture.time,
+                  )}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <MapPinIcon className="h-3.5 w-3.5 text-champagne" />
@@ -841,8 +869,8 @@ export default function BookingForm() {
 
               <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
                 <p className="text-xs text-text-muted">
-                  No online payment is collected. Reservations hold your seats
-                  immediately.
+                  Secured via Safepay Sandbox checkout in USD (test environment,
+                  zero real-money charges).
                 </p>
                 <button
                   type="submit"
@@ -850,8 +878,8 @@ export default function BookingForm() {
                   className="luxury-button luxury-button-primary px-7"
                 >
                   {submitting
-                    ? "Confirming reservation..."
-                    : "Confirm reservation"}{" "}
+                    ? "Initializing Safepay checkout..."
+                    : "Proceed to Safepay Checkout"}{" "}
                   <span aria-hidden="true">↗</span>
                 </button>
               </div>
@@ -879,7 +907,7 @@ export default function BookingForm() {
           </h2>
           <p className="mt-2 text-xs leading-5 text-text-muted">
             {selectedFixtureOption
-              ? `${selectedFixtureOption.fixture.competition} · ${formatFixtureDate(selectedFixtureOption.fixture.date)} · ${selectedFixtureOption.fixture.time} · ${selectedFixtureOption.fixture.venue}`
+              ? `${selectedFixtureOption.fixture.competition} · ${formatFixtureKickoffDate(selectedFixtureOption.fixture.date, selectedFixtureOption.fixture.time)} · ${formatFixtureKickoffTime(selectedFixtureOption.fixture.date, selectedFixtureOption.fixture.time)} · ${selectedFixtureOption.fixture.venue}`
               : loadingFixtures
                 ? "Loading match details..."
                 : "Match details will appear once you select a fixture."}
@@ -939,8 +967,8 @@ export default function BookingForm() {
           </dl>
 
           <p className="mt-5 text-xs leading-5 text-text-muted">
-            No payment is collected online. Confirming reserves these seats for
-            your account until kickoff.
+            Checkout runs through Safepay Sandbox in USD. Seats are held during
+            checkout and confirmed upon payment authorization.
           </p>
         </aside>
       </div>

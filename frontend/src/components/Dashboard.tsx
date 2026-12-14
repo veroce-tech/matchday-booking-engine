@@ -1,8 +1,12 @@
 import { Link } from "react-router-dom"
 import stadiumImage from "../assets/stadium-hero.jpg"
-import { useAuth, type Fixture } from "../context/AuthContext"
+import { useAuth } from "../context/AuthContext"
 import useCurrentTime from "../hooks/useCurrentTime"
-import { getFixtureTimingStatus } from "../utils/fixtureTiming"
+import {
+  formatFixtureKickoffDate,
+  formatFixtureKickoffTime,
+  getFixtureTimingStatus,
+} from "../utils/fixtureTiming"
 import { CalendarIcon, MapPinIcon } from "./ui/Icons"
 
 const highlights = [
@@ -20,9 +24,9 @@ const highlights = [
   },
   {
     number: "03",
-    title: "Confirm instantaneously",
+    title: "Confirm via Safepay",
     description:
-      "Reserve up to six seats for your account with no online payment required.",
+      "Reserve up to six seats in USD through Safepay Sandbox checkout.",
   },
 ]
 
@@ -46,18 +50,6 @@ const seatingTiers = [
     price: "$0.05",
   },
 ]
-
-const formatFixtureDate = (date: Fixture["date"]) => {
-  const parsedDate = new Date(date)
-  if (Number.isNaN(parsedDate.getTime())) return date
-
-  return new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(parsedDate)
-}
 
 export default function Dashboard() {
   const { fixtures } = useAuth()
@@ -132,10 +124,10 @@ export default function Dashboard() {
             </div>
             <div>
               <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-champagne">
-                Payment
+                Checkout
               </p>
               <p className="mt-1 text-sm font-medium text-beige">
-                No online payment collected
+                Safepay Sandbox (USD test rail)
               </p>
             </div>
           </div>
@@ -184,7 +176,8 @@ export default function Dashboard() {
                   <div className="mt-4 space-y-1.5 text-xs text-text-muted">
                     <p className="flex items-center gap-1.5">
                       <CalendarIcon className="h-3.5 w-3.5 text-champagne" />
-                      {formatFixtureDate(fixture.date)} · {fixture.time} UTC
+                      {formatFixtureKickoffDate(fixture.date, fixture.time)} ·{" "}
+                      {formatFixtureKickoffTime(fixture.date, fixture.time)}
                     </p>
                     <p className="flex items-center gap-1.5">
                       <MapPinIcon className="h-3.5 w-3.5 text-champagne" />

@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
+import {
+  formatFixtureKickoffDate,
+  formatFixtureKickoffTime,
+} from "../utils/fixtureTiming"
 import { CalendarIcon, MapPinIcon } from "./ui/Icons"
 
 interface ReservationFixture {
@@ -11,13 +15,17 @@ interface ReservationFixture {
   venue: string
 }
 
+type BookingStatus = "pending" | "confirmed" | "cancelled" | "failed"
+
 interface Reservation {
   _id: string
   category: string
   seats: string[]
   unitPriceCents: number
   totalCents: number
-  status: "confirmed" | "cancelled"
+  status: BookingStatus
+  paymentStatus?: string
+  safepayTracker?: string | null
   createdAt: string
   fixture: ReservationFixture | null
 }
@@ -64,6 +72,8 @@ const parseReservation = (value: unknown): Reservation | null => {
     unitPriceCents,
     totalCents,
     status,
+    paymentStatus,
+    safepayTracker,
     createdAt,
     fixture,
   } = value
@@ -79,7 +89,10 @@ const parseReservation = (value: unknown): Reservation | null => {
     typeof totalCents !== "number" ||
     !Number.isInteger(totalCents) ||
     totalCents < 1 ||
-    (status !== "confirmed" && status !== "cancelled") ||
+    (status !== "pending" &&
+      status !== "confirmed" &&
+      status !== "cancelled" &&
+      status !== "failed") ||
     !isString(createdAt) ||
     Number.isNaN(Date.parse(createdAt)) ||
     (fixture !== null && parsedFixture === null)
@@ -94,6 +107,10 @@ const parseReservation = (value: unknown): Reservation | null => {
     unitPriceCents,
     totalCents,
     status,
+    ...(typeof paymentStatus === "string" ? { paymentStatus } : {}),
+    ...(typeof safepayTracker === "string" || safepayTracker === null
+      ? { safepayTracker }
+      : {}),
     createdAt,
     fixture: parsedFixture,
   }
@@ -271,7 +288,9 @@ export default function BookingHistory() {
                       className={`rounded-full border px-3 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.14em] ${
                         reservation.status === "confirmed"
                           ? "border-success/40 bg-success/10 text-success"
-                          : "border-border text-text-muted"
+                          : reservation.status === "pending"
+                            ? "border-champagne/40 bg-champagne/10 text-champagne"
+                            : "border-border text-text-muted"
                       }`}
                     >
                       {reservation.status}
@@ -283,8 +302,15 @@ export default function BookingHistory() {
                       <span>{reservation.fixture.competition}</span>
                       <span className="inline-flex items-center gap-1.5">
                         <CalendarIcon className="h-3.5 w-3.5 text-champagne" />
-                        {formatDate(reservation.fixture.date)} ·{" "}
-                        {reservation.fixture.time}
+                        {formatFixtureKickoffDate(
+                          reservation.fixture.date,
+                          reservation.fixture.time,
+                        )}{" "}
+                        ·{" "}
+                        {formatFixtureKickoffTime(
+                          reservation.fixture.date,
+                          reservation.fixture.time,
+                        )}
                       </span>
                       <span className="inline-flex items-center gap-1.5">
                         <MapPinIcon className="h-3.5 w-3.5 text-champagne" />

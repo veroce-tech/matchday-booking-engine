@@ -1,9 +1,14 @@
 import { useState, type SubmitEvent } from "react"
+import { Link } from "react-router-dom"
 import { useAuth, type Fixture } from "../context/AuthContext"
 import useCurrentTime from "../hooks/useCurrentTime"
 import {
+  formatFixtureKickoffDate,
+  formatFixtureKickoffTime,
+  fromUtcFixtureDateTime,
   getFixtureTimingMessage,
   getFixtureTimingStatus,
+  toUtcFixtureDateTime,
 } from "../utils/fixtureTiming"
 import ConfirmDialog from "./ConfirmDialog"
 import { CalendarIcon, MapPinIcon } from "./ui/Icons"
@@ -54,16 +59,6 @@ const getApiMessage = (value: unknown, fallback: string) => {
   return fallback
 }
 
-const getFixtureDate = (date: string) => {
-  const parsedDate = new Date(date)
-  return Number.isNaN(parsedDate.getTime())
-    ? date
-    : new Intl.DateTimeFormat("en-US", {
-        dateStyle: "medium",
-        timeZone: "UTC",
-      }).format(parsedDate)
-}
-
 export default function ManageFixtures() {
   const { fixtures, loadingFixtures, refreshFixtures } = useAuth()
   const now = useCurrentTime()
@@ -91,6 +86,12 @@ export default function ManageFixtures() {
   const confirmSave = async () => {
     setServerError("")
     setSuccess("")
+    const utcSchedule = toUtcFixtureDateTime(draft.date, draft.time)
+    if (!utcSchedule) {
+      setServerError("Enter a valid kickoff date and time.")
+      setShowSaveConfirm(false)
+      return
+    }
     setSubmitting(true)
 
     let response: Response
@@ -103,7 +104,11 @@ export default function ManageFixtures() {
           method: editingId ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify(draft),
+          body: JSON.stringify({
+            ...draft,
+            date: utcSchedule.date,
+            time: utcSchedule.time,
+          }),
         },
       )
     } catch (error) {
@@ -244,12 +249,13 @@ export default function ManageFixtures() {
     setServerError("")
     setSuccess("")
     setEditingId(fixture._id)
+    const localSchedule = fromUtcFixtureDateTime(fixture.date, fixture.time)
     setDraft({
       competition: fixture.competition,
       home: fixture.home,
       away: fixture.away,
-      date: fixture.date.slice(0, 10),
-      time: fixture.time,
+      date: localSchedule?.date ?? fixture.date.slice(0, 10),
+      time: localSchedule?.time ?? fixture.time,
       venue: fixture.venue,
     })
   }
@@ -265,17 +271,25 @@ export default function ManageFixtures() {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
-      <header className="border-b border-border-subtle pb-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne">
-          Administration
-        </p>
-        <h1 className="mt-3 font-display text-4xl font-semibold text-beige sm:text-5xl">
-          Manage matches
-        </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-text-muted sm:text-base">
-          Add upcoming matches, refine kickoff or venue details, or remove
-          unbooked matches from the schedule.
-        </p>
+      <header className="flex flex-col justify-between gap-6 border-b border-border-subtle pb-8 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne">
+            Administration
+          </p>
+          <h1 className="mt-3 font-display text-4xl font-semibold text-beige sm:text-5xl">
+            Manage matches
+          </h1>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-text-muted sm:text-base">
+            Add upcoming matches, refine kickoff or venue details, or remove
+            unbooked matches from the schedule.
+          </p>
+        </div>
+        <Link
+          to="/fixture-history"
+          className="luxury-button luxury-button-secondary w-fit px-5 text-xs"
+        >
+          Fixture history archive
+        </Link>
       </header>
 
       <section className="mt-9 grid gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
@@ -300,8 +314,8 @@ export default function ManageFixtures() {
               ["competition", "Competition"],
               ["home", "Home team"],
               ["away", "Away team"],
-              ["date", "Date"],
-              ["time", "Time (UTC)"],
+              ["date", "Date (local)"],
+              ["time", "Time (local)"],
               ["venue", "Venue"],
             ] as const
           ).map(([field, label]) => (
@@ -445,7 +459,15 @@ export default function ManageFixtures() {
                       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-muted">
                         <span className="inline-flex items-center gap-1.5">
                           <CalendarIcon className="h-3.5 w-3.5 text-champagne" />
-                          {getFixtureDate(fixture.date)} · {fixture.time}
+                          {formatFixtureKickoffDate(
+                            fixture.date,
+                            fixture.time,
+                          )}{" "}
+                          ·{" "}
+                          {formatFixtureKickoffTime(
+                            fixture.date,
+                            fixture.time,
+                          )}
                         </span>
                         <span className="inline-flex items-center gap-1.5">
                           <MapPinIcon className="h-3.5 w-3.5 text-champagne" />

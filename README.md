@@ -14,7 +14,7 @@ Matchday Booking Engine is a demonstration platform for discovering soccer fixtu
 - Change a password after verifying the current password.
 - Reset passwords through a time-limited email link.
 
-Reservations do not collect payment. Integrate a payment provider before offering tickets for sale.
+Checkout uses the **Safepay Sandbox** test environment in `USD` (zero real-money charges occur). Set `SAFEPAY_MODE=api` with Safepay Sandbox Dashboard keys in `backend/.env` to connect to `https://sandbox.api.getsafepay.com`, or keep `SAFEPAY_MODE=local_sandbox` for signed local sandbox testing.
 
 ## Requirements
 
@@ -40,7 +40,7 @@ Set a strong `JWT_SECRET` and configure the email sender credentials. Password-r
 
 Generate a signing secret locally with `openssl rand -base64 48`. The backend refuses to start if `JWT_SECRET` is missing, a placeholder, or shorter than 32 bytes.
 
-The backend reads `PORT`, `NODE_ENV`, `CLIENT_URL`, `BACKEND_URL`, `MONGO_URI`, `JWT_SECRET`, `EMAIL_TO`, `EMAIL_SENDER`, and `EMAIL_SENDER_PASSWORD` from `backend/.env`. The frontend only reads `VITE_API_PROXY_TARGET` for its development proxy; it defaults to `http://localhost:5000`, and Docker Compose points it to the backend service.
+The backend reads `PORT`, `NODE_ENV`, `CLIENT_URL`, `BACKEND_URL`, `MONGO_URI`, `JWT_SECRET`, `SAFEPAY_ENVIRONMENT`, `SAFEPAY_MODE`, `SAFEPAY_API_BASE_URL`, `SAFEPAY_CHECKOUT_BASE_URL`, `SAFEPAY_API_KEY`, `SAFEPAY_V1_SECRET`, `SAFEPAY_WEBHOOK_SECRET`, `EMAIL_TO`, `EMAIL_SENDER`, and `EMAIL_SENDER_PASSWORD` from `backend/.env`. The frontend only reads `VITE_API_PROXY_TARGET` for its development proxy; it defaults to `http://localhost:5000`, and Docker Compose points it to the backend service.
 
 Reservations use MongoDB transactions, so the database must be a replica set (or a sharded cluster). The Docker Compose stack configures a single-node replica set automatically. When running the backend directly, configure `MONGO_URI` to point to a MongoDB replica set.
 
@@ -61,7 +61,7 @@ pnpm seed -- --apply seeds/fixtures.example.json
 
 Seeding is additive and idempotent: existing matches are left unchanged. `--apply` is required to make the write explicit.
 
-Live seat holds expire after five minutes and release when the guest disconnects. They are currently held in process memory, so run one backend instance unless you add a shared lock store and Socket.IO adapter. Persistent booking allocations and the transactional fixture update remain authoritative against duplicate bookings across concurrent requests. Since the application does not collect payment or create pending bookings, confirmed reservations do not expire automatically; guests may cancel them before kickoff.
+Live seat holds expire after five minutes and release when the guest disconnects. They are currently held in process memory, so run one backend instance unless you add a shared lock store and Socket.IO adapter. Persistent booking allocations and the transactional fixture update remain authoritative against duplicate bookings across concurrent requests. Reservations begin in `pending` status during Safepay Sandbox checkout, transition to `confirmed` upon verified webhook/tracker payment confirmation (or release seats if cancelled or failed), and may be cancelled by guests prior to kickoff. Ticket sales close 72 hours before kickoff.
 
 The API applies security headers, credentialed CORS for the configured client origin, and an origin check for state-changing requests. Authentication uses an HTTP-only, SameSite=Lax cookie, and administrator actions require an approved administrator role. Account routes are additionally limited to 12 requests per IP every 15 minutes; password-reset requests to 4 per hour; password-reset completions to 10 per 15 minutes; bookings and cancellations to 12 per minute; fixture changes to 30 per minute; and live seat actions to 80 per authenticated user per minute. A general API limit also applies. HTTP and Socket.IO limits are in-memory and reset on process restart; use shared stores before running multiple backend instances. When deploying behind a reverse proxy, configure Express to trust only that proxy so client IP limits remain accurate.
 
@@ -87,16 +87,16 @@ Docker Compose starts MongoDB, the backend, and the frontend. The database is pe
 
 ## Workspace commands
 
-| Command             | Purpose                                     |
-| ------------------- | ------------------------------------------- |
-| `pnpm dev`          | Start the frontend and backend.             |
-| `pnpm build`        | Build both workspace packages.              |
-| `pnpm lint`         | Lint the frontend and backend.              |
-| `pnpm test`         | Run the backend test suite.                 |
-| `pnpm dev:backend`  | Start the backend development server only.  |
-| `pnpm dev:frontend` | Start the frontend development server only. |
-| `pnpm migrate`     | Apply pending backend database migrations. |
-| `pnpm seed -- --apply <file>` | Add fixtures from a validated JSON file. |
+| Command                       | Purpose                                     |
+| ----------------------------- | ------------------------------------------- |
+| `pnpm dev`                    | Start the frontend and backend.             |
+| `pnpm build`                  | Build both workspace packages.              |
+| `pnpm lint`                   | Lint the frontend and backend.              |
+| `pnpm test`                   | Run the backend test suite.                 |
+| `pnpm dev:backend`            | Start the backend development server only.  |
+| `pnpm dev:frontend`           | Start the frontend development server only. |
+| `pnpm migrate`                | Apply pending backend database migrations.  |
+| `pnpm seed -- --apply <file>` | Add fixtures from a validated JSON file.    |
 
 ## Account security
 

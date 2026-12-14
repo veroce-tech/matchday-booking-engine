@@ -7,6 +7,7 @@ import BookingHistory from "./components/BookingHistory"
 import Dashboard from "./components/Dashboard"
 import FAQ from "./components/FAQ"
 import Fixtures from "./components/Fixtures"
+import FixtureHistory from "./components/FixtureHistory"
 import Guideline from "./components/Guideline"
 import LogIn from "./components/LogIn"
 import ManageFixtures from "./components/ManageFixtures"
@@ -15,12 +16,14 @@ import PasswordReset from "./components/PasswordReset"
 import PaymentCancel from "./components/PaymentCancel"
 import PaymentSuccess from "./components/PaymentSuccess"
 import Profile from "./components/Profile"
+import SafepayCheckout from "./components/SafepayCheckout"
 import SignUp from "./components/SignUp"
 import UserLogIn from "./components/UserLogIn"
 import UserSignUp from "./components/UserSignUp"
 import { useAuth, type User } from "./context/AuthContext"
 
 function Layout() {
+  const { user } = useAuth()
   return (
     <div className="flex min-h-screen w-full flex-col text-text-primary">
       <NavBar />
@@ -36,8 +39,8 @@ function Layout() {
               </p>
               <p className="mt-2 text-xs leading-6 text-text-muted">
                 Curated stadium seating, real-time seat holds, and transparent
-                pricing from $0.05 to $0.10 per seat with no online payment
-                required.
+                USD pricing from $0.05 to $0.10 per seat via Safepay Sandbox
+                checkout.
               </p>
             </div>
             <nav
@@ -56,6 +59,14 @@ function Layout() {
               >
                 Fixtures
               </NavLink>
+              {user?.role === "admin" && (
+                <NavLink
+                  to="/fixture-history"
+                  className="transition-colors hover:text-champagne"
+                >
+                  Fixture history
+                </NavLink>
+              )}
               <NavLink
                 to="/booking/form"
                 className="transition-colors hover:text-champagne"
@@ -137,12 +148,14 @@ function App() {
           <Route element={<RequireUser />}>
             <Route path="profile" element={<Profile />} />
             <Route path="booking/form" element={<BookingForm />} />
+            <Route path="checkout/safepay" element={<SafepayCheckout />} />
             <Route path="history" element={<BookingHistory />} />
             <Route path="history/:bookingId" element={<BookingDetails />} />
             <Route path="payment/success" element={<PaymentSuccess />} />
           </Route>
           <Route element={<RequireUser role="admin" />}>
             <Route path="admin/fixtures" element={<ManageFixtures />} />
+            <Route path="fixture-history" element={<FixtureHistory />} />
           </Route>
           <Route path="payment/cancel" element={<PaymentCancel />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

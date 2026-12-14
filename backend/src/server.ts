@@ -9,9 +9,11 @@ import {
   createSameOriginGuard,
   securityHeaders,
 } from "./middleware/securityHeaders.js"
+import { handleSafepayWebhook } from "./controllers/paymentController.js"
 import { initializeSeatReservations } from "./realtime/seatReservations.js"
 import authRoutes from "./routes/authRoutes.js"
 import { getJwtSecret } from "./utils/auth.js"
+import { getSafepayConfig } from "./utils/safepay.js"
 
 dotenv.config()
 
@@ -54,6 +56,12 @@ app.use(
     credentials: true,
   }),
 )
+// Capture raw body before express.json() so Safepay HMAC webhook signatures verify exactly.
+app.post(
+  "/api/webhooks/safepay",
+  express.raw({ type: "application/json", limit: "64kb" }),
+  handleSafepayWebhook,
+)
 app.use(express.json({ limit: "16kb" }))
 app.use(express.urlencoded({ extended: false, limit: "16kb" }))
 app.use(cookieParser())
@@ -64,6 +72,7 @@ app.use(errorHandler)
 
 const startServer = async () => {
   getJwtSecret()
+  getSafepayConfig()
   await connectDB()
 
   server.listen(port, () => {

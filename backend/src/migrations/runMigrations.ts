@@ -2,6 +2,7 @@ import mongoose from "mongoose"
 import { Booking } from "../models/Booking.js"
 import { BookingSeat } from "../models/BookingSeat.js"
 import { Fixture } from "../models/Fixtures.js"
+import { FixtureHistory } from "../models/FixtureHistory.js"
 import { User } from "../models/User.js"
 
 interface MigrationRecord {
@@ -272,8 +273,34 @@ const migrations = [
       await Promise.all([
         User.createIndexes(),
         Fixture.createIndexes(),
+        FixtureHistory.createIndexes(),
         Booking.createIndexes(),
         BookingSeat.createIndexes(),
+      ])
+    },
+  },
+  {
+    id: "002-safepay-payment-fields-and-indexes",
+    up: async () => {
+      await Booking.collection.updateMany(
+        { paymentStatus: { $exists: false } },
+        {
+          $set: {
+            paymentStatus: "unpaid",
+            paymentCurrency: "USD",
+            processedWebhookEvents: [],
+          },
+        },
+      )
+      await Booking.createIndexes()
+    },
+  },
+  {
+    id: "003-fixture-history-and-payment-ref-indexes",
+    up: async () => {
+      await Promise.all([
+        FixtureHistory.createIndexes(),
+        Booking.createIndexes(),
       ])
     },
   },

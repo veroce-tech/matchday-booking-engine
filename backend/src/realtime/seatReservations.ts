@@ -516,5 +516,8 @@ export const publishSeatsBooked = (fixtureId: string, seats: string[]) => {
 }
 
 export const publishSeatsReleased = (fixtureId: string, seats: string[]) => {
+  for (const seatId of seats) {
+    locks.delete(keyForSeat(fixtureId, seatId))
+  }
   io?.to(roomForFixture(fixtureId)).emit("seat:released", { seatIds: seats })
 }

@@ -265,14 +265,24 @@ function AccountControl({
               Reservation history
             </NavLink>
             {user.role === "admin" && (
-              <NavLink
-                role="menuitem"
-                to="/admin/fixtures"
-                onClick={onCloseMenu}
-                className="block rounded-xl px-3 py-2 text-sm text-champagne transition-colors hover:bg-surface-elevated"
-              >
-                Manage fixtures
-              </NavLink>
+              <>
+                <NavLink
+                  role="menuitem"
+                  to="/admin/fixtures"
+                  onClick={onCloseMenu}
+                  className="block rounded-xl px-3 py-2 text-sm text-champagne transition-colors hover:bg-surface-elevated"
+                >
+                  Manage fixtures
+                </NavLink>
+                <NavLink
+                  role="menuitem"
+                  to="/fixture-history"
+                  onClick={onCloseMenu}
+                  className="block rounded-xl px-3 py-2 text-sm text-champagne transition-colors hover:bg-surface-elevated"
+                >
+                  Fixture history
+                </NavLink>
+              </>
             )}
           </div>
 

@@ -1,10 +1,13 @@
 import { useState } from "react"
 import { Link } from "react-router-dom"
-import type { Fixture } from "../../context/AuthContext"
+import { useAuth, type Fixture } from "../../context/AuthContext"
 import useCurrentTime from "../../hooks/useCurrentTime"
 import {
+  formatFixtureKickoffDate,
+  formatFixtureKickoffTime,
   getFixtureTimingMessage,
   getFixtureTimingStatus,
+  isFixtureVisibleInActiveSchedule,
 } from "../../utils/fixtureTiming"
 import { CalendarIcon, MapPinIcon } from "./Icons"
 
@@ -14,28 +17,19 @@ interface FixturesVariableProps {
 
 type StatusFilter = "all" | "available" | "closed"
 
-const formatFixtureDate = (date: Fixture["date"]) => {
-  const parsedDate = new Date(date)
-  if (Number.isNaN(parsedDate.getTime())) return date
-
-  return new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(parsedDate)
-}
-
 export default function FixturesVariable({
   fixtures,
 }: FixturesVariableProps) {
+  const { user } = useAuth()
   const now = useCurrentTime()
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
-  const fixturesWithStatus = fixtures.map((fixture) => ({
+  const activeFixtures = fixtures.filter((fixture) =>
+    isFixtureVisibleInActiveSchedule(fixture, now),
+  )
+  const fixturesWithStatus = activeFixtures.map((fixture) => ({
     fixture,
     timingStatus: getFixtureTimingStatus(fixture, now),
   }))
@@ -78,7 +72,7 @@ export default function FixturesVariable({
           </h1>
           <p className="mt-4 text-sm leading-7 text-text-muted sm:text-base">
             Explore scheduled matches, kickoff windows, and venues. Seats open
-            up to 48 hours prior to kickoff from $0.05 to $0.10 per seat.
+            up to 72 hours prior to kickoff from $0.05 to $0.10 per seat.
           </p>
         </div>
 
@@ -88,7 +82,7 @@ export default function FixturesVariable({
               Scheduled
             </p>
             <p className="mt-0.5 font-display text-xl font-semibold tabular-nums text-beige">
-              {fixtures.length}
+              {activeFixtures.length}
             </p>
           </div>
           <div className="luxury-card px-4 py-3 text-left">
@@ -99,6 +93,14 @@ export default function FixturesVariable({
               {openCount}
             </p>
           </div>
+          {user?.role === "admin" && (
+            <Link
+              to="/fixture-history"
+              className="luxury-button luxury-button-secondary self-stretch px-4 text-xs"
+            >
+              Fixture history
+            </Link>
+          )}
         </div>
       </header>
 
@@ -147,8 +149,8 @@ export default function FixturesVariable({
             No matching fixtures
           </h2>
           <p className="mt-2 text-sm text-text-muted">
-            {fixtures.length === 0
-              ? "No matches are currently on the schedule. Please check back shortly."
+            {activeFixtures.length === 0
+              ? "No matches are currently on the active schedule. Please check back shortly."
               : "Adjust your search or status filter to view other scheduled matches."}
           </p>
         </section>
@@ -170,10 +172,11 @@ export default function FixturesVariable({
                   </span>
                   <p className="mt-3 flex items-center gap-1.5 text-sm font-medium text-beige">
                     <CalendarIcon className="h-3.5 w-3.5 text-champagne" />
-                    {formatFixtureDate(fixture.date)}
+                    {formatFixtureKickoffDate(fixture.date, fixture.time)}
                   </p>
                   <p className="mt-1 pl-5 text-xs tabular-nums text-text-muted">
-                    Kickoff {fixture.time} UTC
+                    Kickoff{" "}
+                    {formatFixtureKickoffTime(fixture.date, fixture.time)}
                   </p>
                 </div>
 
