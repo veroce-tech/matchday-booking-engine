@@ -32,6 +32,7 @@ import {
   cancelPendingCheckout,
   completeLocalSandboxPayment,
   handleSafepayWebhook,
+  releaseExpiredPendingCheckouts,
   verifySafepayPayment,
 } from "../src/controllers/paymentController.js"
 import { Booking } from "../src/models/Booking.js"
@@ -911,6 +912,57 @@ test("cancellation endpoints enforce booking status, kickoff timing, and payment
       sandboxSucceedLate.res,
     )
     assert.equal(sandboxSucceedLate.getStatus(), 409)
+  } finally {
+    t.mock.restoreAll()
+    process.env = savedEnv
+  }
+})
+
+test("releaseExpiredPendingCheckouts releases stale unpaid bookings cleanly", async (t) => {
+  const savedEnv = { ...process.env }
+  process.env.SAFEPAY_ENVIRONMENT = "sandbox"
+  process.env.SAFEPAY_MODE = "local_sandbox"
+  process.env.SAFEPAY_WEBHOOK_SECRET = "whsec_sweeper_test_secret_123456"
+
+  const bookingId = "65f1a2b3c4d5e6f7a8b9c0d3"
+  const fixtureId = "65f1a2b3c4d5e6f7a8b9c0d2"
+  let fixturePulled = false
+
+  try {
+    const staleRecord: Record<string, unknown> = {
+      _id: { toString: () => bookingId },
+      fixture: { toString: () => fixtureId },
+      seats: ["C1", "C2"],
+      status: "pending",
+      paymentStatus: "pending",
+      safepayTracker: undefined,
+      save: async function () {
+        return this
+      },
+    }
+
+    t.mock.method(Booking, "find", () => ({
+      limit: async () => [staleRecord],
+    }))
+    t.mock.method(
+      mongoose.connection,
+      "startSession",
+      async () => createSessionStub() as unknown as mongoose.ClientSession,
+    )
+    t.mock.method(Booking, "findById", () => ({
+      session: async () => staleRecord,
+    }))
+    t.mock.method(Fixture, "updateOne", async () => {
+      fixturePulled = true
+      return { modifiedCount: 1 }
+    })
+    t.mock.method(BookingSeat, "deleteMany", async () => ({ deletedCount: 2 }))
+
+    const releasedCount = await releaseExpiredPendingCheckouts(Date.now())
+    assert.equal(releasedCount, 1)
+    assert.equal(fixturePulled, true)
+    assert.equal(staleRecord.status, "cancelled")
+    assert.equal(staleRecord.paymentStatus, "cancelled")
   } finally {
     t.mock.restoreAll()
     process.env = savedEnv

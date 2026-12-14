@@ -102,6 +102,7 @@ let io: Server<
   SeatInterServerEvents,
   SeatSocketData
 > | null = null
+let lockExpiryTimer: ReturnType<typeof setInterval> | null = null
 
 const roomForFixture = (fixtureId: string) => `fixture:${fixtureId}`
 const keyForSeat = (fixtureId: string, seatId: string) =>
@@ -458,8 +459,24 @@ export const initializeSeatReservations = (
     })
   })
 
-  const expiryTimer = setInterval(clearExpiredLocks, 15_000)
-  expiryTimer.unref()
+  if (lockExpiryTimer) {
+    clearInterval(lockExpiryTimer)
+  }
+  lockExpiryTimer = setInterval(clearExpiredLocks, 15_000)
+  lockExpiryTimer.unref()
+}
+
+export const closeSeatReservations = async () => {
+  if (lockExpiryTimer) {
+    clearInterval(lockExpiryTimer)
+    lockExpiryTimer = null
+  }
+  if (!io) return
+  const activeIo = io
+  io = null
+  await new Promise<void>((resolve) => {
+    activeIo.close(() => resolve())
+  })
 }
 
 export const claimSeatLocksForBooking = (

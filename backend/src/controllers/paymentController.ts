@@ -699,3 +699,70 @@ export const completeLocalSandboxPayment = async (
     })
   }
 }
+
+export const PENDING_CHECKOUT_TTL_MS = 30 * 60 * 1000
+
+const settleExpiredPendingBooking = async (
+  booking: IBooking,
+  mode: "api" | "local_sandbox",
+  config: ReturnType<typeof getSafepayConfig>,
+): Promise<boolean> => {
+  if (booking.safepayTracker && mode === "api") {
+    const verification = await fetchSafepayTrackerStatus(
+      booking.safepayTracker,
+      config,
+    )
+    if (verification.state === "paid") {
+      await applySafepayPaymentOutcome({
+        tracker: booking.safepayTracker,
+        outcome: "paid",
+        reference: verification.reference,
+        amountCents: verification.amountCents,
+        currency: verification.currency,
+      })
+      return false
+    }
+  }
+
+  const outcome = booking.safepayTracker
+    ? await applySafepayPaymentOutcome({
+        tracker: booking.safepayTracker,
+        outcome: "cancelled",
+      })
+    : await cancelUntrackedPendingBooking(booking._id)
+
+  return outcome.kind === "updated" && outcome.releasedSeats
+}
+
+export const releaseExpiredPendingCheckouts = async (
+  now = Date.now(),
+  ttlMs = PENDING_CHECKOUT_TTL_MS,
+): Promise<number> => {
+  const cutoff = new Date(now - ttlMs)
+  const staleBookings = await Booking.find({
+    status: "pending",
+    paymentStatus: { $in: ["pending", "unpaid"] },
+    createdAt: { $lte: cutoff },
+  }).limit(50)
+
+  if (staleBookings.length === 0) return 0
+
+  const config = getSafepayConfig()
+  let releasedCount = 0
+  for (const booking of staleBookings) {
+    try {
+      const released = await settleExpiredPendingBooking(
+        booking,
+        config.mode,
+        config,
+      )
+      if (released) releasedCount += 1
+    } catch (error) {
+      console.error(
+        `Pending checkout expiry failed for booking ${booking._id.toString()}:`,
+        error,
+      )
+    }
+  }
+  return releasedCount
+}

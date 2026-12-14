@@ -10,6 +10,7 @@
     "lint": "oxlint",
     "build": "tsc -b",
     "migrate": "tsx src/scripts/migrate.ts",
+    "migrate:prod": "node dist/scripts/migrate.js",
     "seed": "tsx src/scripts/seedFixtures.ts",
     "start": "node dist/server.js"
   },

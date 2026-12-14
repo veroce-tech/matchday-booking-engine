@@ -9,6 +9,7 @@
 # --- Host Build Artifacts ---
 **/dist/
 **/build/
+**/*.tsbuildinfo
 .vite/
 .cache/
 

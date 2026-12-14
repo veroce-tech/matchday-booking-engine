@@ -4,7 +4,8 @@ Matchday Booking Engine is a demonstration platform for discovering soccer fixtu
 
 ## Features
 
-- Browse fixtures, venues, kickoff times, and ticket availability.
+- Browse fixtures, venues, kickoff times, and ticket availability (matches remain listed for 12 hours after match end).
+- View the complete chronological fixture audit ledger with an approved administrator account.
 - See seat holds update in real time while choosing seats.
 - Create user accounts and request administrator access.
 - Manage the fixture schedule with an approved administrator account.
@@ -40,7 +41,7 @@ Set a strong `JWT_SECRET` and configure the email sender credentials. Password-r
 
 Generate a signing secret locally with `openssl rand -base64 48`. The backend refuses to start if `JWT_SECRET` is missing, a placeholder, or shorter than 32 bytes.
 
-The backend reads `PORT`, `NODE_ENV`, `CLIENT_URL`, `BACKEND_URL`, `MONGO_URI`, `JWT_SECRET`, `SAFEPAY_ENVIRONMENT`, `SAFEPAY_MODE`, `SAFEPAY_API_BASE_URL`, `SAFEPAY_CHECKOUT_BASE_URL`, `SAFEPAY_API_KEY`, `SAFEPAY_V1_SECRET`, `SAFEPAY_WEBHOOK_SECRET`, `EMAIL_TO`, `EMAIL_SENDER`, and `EMAIL_SENDER_PASSWORD` from `backend/.env`. The frontend only reads `VITE_API_PROXY_TARGET` for its development proxy; it defaults to `http://localhost:5000`, and Docker Compose points it to the backend service.
+The backend reads `PORT`, `NODE_ENV`, `TRUST_PROXY`, `CLIENT_URL`, `BACKEND_URL`, `MONGO_URI`, `JWT_SECRET`, `SAFEPAY_ENVIRONMENT`, `SAFEPAY_MODE`, `SAFEPAY_API_BASE_URL`, `SAFEPAY_CHECKOUT_BASE_URL`, `SAFEPAY_API_KEY`, `SAFEPAY_V1_SECRET`, `SAFEPAY_WEBHOOK_SECRET`, `EMAIL_TO`, `EMAIL_SENDER`, and `EMAIL_SENDER_PASSWORD` from `backend/.env`. The frontend only reads `VITE_API_PROXY_TARGET` for its development proxy; it defaults to `http://localhost:5000`, and Docker Compose points it to the backend service.
 
 Reservations use MongoDB transactions, so the database must be a replica set (or a sharded cluster). The Docker Compose stack configures a single-node replica set automatically. When running the backend directly, configure `MONGO_URI` to point to a MongoDB replica set.
 
@@ -63,7 +64,7 @@ Seeding is additive and idempotent: existing matches are left unchanged. `--appl
 
 Live seat holds expire after five minutes and release when the guest disconnects. They are currently held in process memory, so run one backend instance unless you add a shared lock store and Socket.IO adapter. Persistent booking allocations and the transactional fixture update remain authoritative against duplicate bookings across concurrent requests. Reservations begin in `pending` status during Safepay Sandbox checkout, transition to `confirmed` upon verified webhook/tracker payment confirmation (or release seats if cancelled or failed), and may be cancelled by guests prior to kickoff. Ticket sales close 72 hours before kickoff.
 
-The API applies security headers, credentialed CORS for the configured client origin, and an origin check for state-changing requests. Authentication uses an HTTP-only, SameSite=Lax cookie, and administrator actions require an approved administrator role. Account routes are additionally limited to 12 requests per IP every 15 minutes; password-reset requests to 4 per hour; password-reset completions to 10 per 15 minutes; bookings and cancellations to 12 per minute; fixture changes to 30 per minute; and live seat actions to 80 per authenticated user per minute. A general API limit also applies. HTTP and Socket.IO limits are in-memory and reset on process restart; use shared stores before running multiple backend instances. When deploying behind a reverse proxy, configure Express to trust only that proxy so client IP limits remain accurate.
+The API applies security headers, `GET /healthz` readiness checks, credentialed CORS for the configured client origin, and an origin check for state-changing requests. Authentication uses an HTTP-only, SameSite=Lax cookie, and administrator actions (including fixture history) require an approved administrator role. Account routes are additionally limited to 12 requests per IP every 15 minutes; password-reset requests to 4 per hour; password-reset completions to 10 per 15 minutes; bookings and cancellations to 12 per minute; fixture changes to 30 per minute; and live seat actions to 80 per authenticated user per minute. A general API limit also applies. HTTP and Socket.IO limits are in-memory and reset on process restart; use shared stores before running multiple backend instances. When deploying behind a reverse proxy, set `TRUST_PROXY=1` (or your proxy hop count/subnet) so Express client IP rate limits remain accurate.
 
 Reservation creation requires an `Idempotency-Key` UUID. The server binds each key to the authenticated user and request contents, so safe retries return the existing reservation and changed payloads cannot reuse a key.
 
@@ -85,18 +86,26 @@ docker compose up --build
 
 Docker Compose starts MongoDB, the backend, and the frontend. The database is persisted in the `mongo_data` volume.
 
+For a compiled production build with Docker Compose (running migrations before backend startup and serving built static assets via Nginx on port `8080`):
+
+```sh
+docker compose -f docker-compose.prod.yml up --build -d
+```
+
 ## Workspace commands
 
-| Command                       | Purpose                                     |
-| ----------------------------- | ------------------------------------------- |
-| `pnpm dev`                    | Start the frontend and backend.             |
-| `pnpm build`                  | Build both workspace packages.              |
-| `pnpm lint`                   | Lint the frontend and backend.              |
-| `pnpm test`                   | Run the backend test suite.                 |
-| `pnpm dev:backend`            | Start the backend development server only.  |
-| `pnpm dev:frontend`           | Start the frontend development server only. |
-| `pnpm migrate`                | Apply pending backend database migrations.  |
-| `pnpm seed -- --apply <file>` | Add fixtures from a validated JSON file.    |
+| Command                       | Purpose                                        |
+| ----------------------------- | ---------------------------------------------- |
+| `pnpm dev`                    | Start the frontend and backend.                |
+| `pnpm build`                  | Build both workspace packages.                 |
+| `pnpm lint`                   | Lint the frontend and backend.                 |
+| `pnpm test`                   | Run backend and frontend test suites.          |
+| `pnpm check`                  | Run lint, all tests, and production builds.    |
+| `pnpm start`                  | Start the compiled backend production server.  |
+| `pnpm dev:backend`            | Start the backend development server only.     |
+| `pnpm dev:frontend`           | Start the frontend development server only.    |
+| `pnpm migrate`                | Apply pending backend database migrations.     |
+| `pnpm seed -- --apply <file>` | Add fixtures from a validated JSON file.       |
 
 ## Account security
 
