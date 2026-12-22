@@ -15,7 +15,7 @@ Matchday Booking Engine is a demonstration platform for discovering soccer fixtu
 - Change a password after verifying the current password.
 - Reset passwords through a time-limited email link.
 
-Checkout uses the **Safepay Sandbox** test environment in `USD` (zero real-money charges occur). Set `SAFEPAY_MODE=api` with Safepay Sandbox Dashboard keys in `backend/.env` to connect to `https://sandbox.api.getsafepay.com`, or keep `SAFEPAY_MODE=local_sandbox` for signed local sandbox testing.
+Checkout uses the **Safepay Sandbox** test environment in `USD` (real sandbox tokens, checkout flow, and webhooks with zero real-money charges or real banks). Set `SAFEPAY_MODE=api` with Safepay Sandbox Dashboard keys in `backend/.env` to connect to `https://sandbox.api.getsafepay.com`, or keep `SAFEPAY_MODE=local_sandbox` for signed local sandbox testing.
 
 ## Requirements
 
@@ -105,13 +105,13 @@ The repository supports both **Unified Vercel Deployment** (single project from 
    ```
 3. Configure these Environment Variables in your Vercel Project Settings:
    - `NODE_ENV=production`
-   - `MONGO_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/matchday?retryWrites=true&w=majority`
+   - `MONGO_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/matchday?retryWrites=true&w=majority` (`MONGODB_URI` is also accepted as an alias)
    - `JWT_SECRET=<output of openssl rand -base64 48>`
    - `SAFEPAY_ENVIRONMENT=sandbox`
    - `SAFEPAY_MODE=local_sandbox` (or `api` with `SAFEPAY_API_KEY` & `SAFEPAY_V1_SECRET`)
    - `SAFEPAY_WEBHOOK_SECRET=<your sandbox webhook secret>`
    - `EMAIL_TO`, `EMAIL_SENDER`, `EMAIL_SENDER_PASSWORD`
-   - Optional: `VITE_LIVE_SOCKETS=false` (Vercel Serverless Functions do not support persistent WebSocket connections; seat inventory is verified transactionally on checkout).
+   - Optional: `VITE_LIVE_SOCKETS=false` (Vercel Serverless Functions do not support persistent WebSocket connections; [vercel.json](./vercel.json) excludes `/socket.io/` from the SPA rewrite and seat inventory is verified transactionally on checkout).
 4. Deploy with `vercel --prod` or git push.
 
 ### Split Vercel Frontend + Container Backend (Full WebSocket Support)

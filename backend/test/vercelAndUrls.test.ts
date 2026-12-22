@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { createApp, parseTrustProxy } from "../src/app.js"
+import { resolveMongoUri } from "../src/config/db.js"
 import {
   getBackendBaseUrl,
   getClientBaseUrl,
@@ -45,6 +46,33 @@ test("parseTrustProxy defaults to 1 on Vercel and respects explicit settings", (
   } finally {
     if (savedVercel === undefined) delete process.env.VERCEL
     else process.env.VERCEL = savedVercel
+  }
+})
+
+test("resolveMongoUri prefers MONGO_URI and falls back to MONGODB_URI", () => {
+  const savedMongo = process.env.MONGO_URI
+  const savedMongoDb = process.env.MONGODB_URI
+  try {
+    delete process.env.MONGO_URI
+    delete process.env.MONGODB_URI
+    assert.equal(resolveMongoUri(), undefined)
+
+    process.env.MONGODB_URI = "  mongodb+srv://cluster.example.net/matchday  "
+    assert.equal(
+      resolveMongoUri(),
+      "mongodb+srv://cluster.example.net/matchday",
+    )
+
+    process.env.MONGO_URI = "mongodb://localhost:27017/matchday?replicaSet=rs0"
+    assert.equal(
+      resolveMongoUri(),
+      "mongodb://localhost:27017/matchday?replicaSet=rs0",
+    )
+  } finally {
+    if (savedMongo === undefined) delete process.env.MONGO_URI
+    else process.env.MONGO_URI = savedMongo
+    if (savedMongoDb === undefined) delete process.env.MONGODB_URI
+    else process.env.MONGODB_URI = savedMongoDb
   }
 })
 

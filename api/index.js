@@ -12,5 +12,5 @@ const ensureInitialized = async () => {
 const app = createApp({ ensureDatabase: ensureInitialized })
 
 export default function handler(req, res) {
-  app(req, res)
+  return app(req, res)
 }
