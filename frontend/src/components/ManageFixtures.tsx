@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from "react"
 import { Link } from "react-router-dom"
 import { useAuth, type Fixture } from "../context/AuthContext"
 import useCurrentTime from "../hooks/useCurrentTime"
+import { apiUrl } from "../utils/api"
 import {
   formatFixtureKickoffDate,
   formatFixtureKickoffTime,
@@ -97,9 +98,11 @@ export default function ManageFixtures() {
     let response: Response
     try {
       response = await fetch(
-        editingId
-          ? `/api/auth/fixture/${encodeURIComponent(editingId)}`
-          : "/api/auth/fixture",
+        apiUrl(
+          editingId
+            ? `/api/auth/fixture/${encodeURIComponent(editingId)}`
+            : "/api/auth/fixture",
+        ),
         {
           method: editingId ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
@@ -188,7 +191,7 @@ export default function ManageFixtures() {
     let response: Response
     try {
       response = await fetch(
-        `/api/auth/fixture/${encodeURIComponent(fixtureId)}`,
+        apiUrl(`/api/auth/fixture/${encodeURIComponent(fixtureId)}`),
         { method: "DELETE", credentials: "include" },
       )
     } catch (error) {

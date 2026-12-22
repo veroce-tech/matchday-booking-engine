@@ -4,6 +4,11 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import { useAuth, type Fixture } from "../context/AuthContext"
 import useCurrentTime from "../hooks/useCurrentTime"
 import {
+  apiUrl,
+  getSocketUrl,
+  isLiveSocketsEnabled,
+} from "../utils/api"
+import {
   formatFixtureKickoffDate,
   formatFixtureKickoffTime,
   getDefaultBookableFixtureKey,
@@ -176,8 +181,8 @@ export default function BookingForm() {
   const [socketState, setSocketState] = useState<{
     fixtureId: string
     canBook: boolean
-    connected: boolean
-  }>({ fixtureId: "", canBook: false, connected: false })
+    mode: "syncing" | "connected" | "fallback"
+  }>({ fixtureId: "", canBook: false, mode: "syncing" })
   const [seatErrorState, setSeatErrorState] = useState<{
     fixtureKey: string
     message: string
@@ -204,7 +209,12 @@ export default function BookingForm() {
   const socketConnected =
     socketState.fixtureId === selectedFixtureId &&
     socketState.canBook === canBookSelectedFixture &&
-    socketState.connected
+    socketState.mode === "connected"
+  const socketFallback =
+    !isLiveSocketsEnabled() ||
+    (socketState.fixtureId === selectedFixtureId &&
+      socketState.canBook === canBookSelectedFixture &&
+      socketState.mode === "fallback")
 
   const availabilityIsCurrent =
     !!selectedFixtureId &&
@@ -241,7 +251,7 @@ export default function BookingForm() {
   ) => {
     try {
       const response = await fetch(
-        `/api/auth/fixture/${encodeURIComponent(fixtureId)}/seats`,
+        apiUrl(`/api/auth/fixture/${encodeURIComponent(fixtureId)}/seats`),
         { credentials: "include" },
       )
       const data: unknown = await response.json()
@@ -284,7 +294,7 @@ export default function BookingForm() {
     const loadOccupiedSeats = async () => {
       try {
         const response = await fetch(
-          `/api/auth/fixture/${encodeURIComponent(fixtureId)}/seats`,
+          apiUrl(`/api/auth/fixture/${encodeURIComponent(fixtureId)}/seats`),
           { credentials: "include", signal: controller.signal },
         )
         const data: unknown = await response.json()
@@ -321,7 +331,20 @@ export default function BookingForm() {
     // Fetch occupied seats immediately so selection never stalls on socket handshake.
     void loadOccupiedSeats()
 
-    const socket: SeatSocket = io({ withCredentials: true })
+    if (!isLiveSocketsEnabled()) {
+      return () => {
+        controller.abort()
+      }
+    }
+
+    const socketUrl = getSocketUrl()
+    const socketOptions = {
+      withCredentials: true,
+      reconnectionAttempts: 2,
+    }
+    const socket: SeatSocket = socketUrl
+      ? io(socketUrl, socketOptions)
+      : io(socketOptions)
     socketRef.current = socket
 
     const lockSelectedSeat = (seatId: string) => {
@@ -346,11 +369,11 @@ export default function BookingForm() {
     socket.on("connect", () => {
       socket.emit("join:match", { matchId: fixtureId }, (result) => {
         if (!result.ok) {
-          setSocketState({ fixtureId, canBook: true, connected: false })
+          setSocketState({ fixtureId, canBook: true, mode: "fallback" })
           return
         }
 
-        setSocketState({ fixtureId, canBook: true, connected: true })
+        setSocketState({ fixtureId, canBook: true, mode: "connected" })
         const owners = Object.fromEntries(
           (result.lockedSeats ?? [])
             .filter(
@@ -370,12 +393,15 @@ export default function BookingForm() {
     })
 
     socket.on("disconnect", () => {
-      setSocketState({ fixtureId, canBook: true, connected: false })
+      setSocketState({ fixtureId, canBook: true, mode: "syncing" })
     })
 
-    socket.on("connect_error", (error) => {
-      setSocketState({ fixtureId, canBook: true, connected: false })
-      console.error("Live seat connection failed:", error)
+    socket.on("connect_error", () => {
+      setSocketState({ fixtureId, canBook: true, mode: "fallback" })
+    })
+
+    socket.io.on("reconnect_failed", () => {
+      setSocketState({ fixtureId, canBook: true, mode: "fallback" })
     })
 
     socket.on("seat:locked", ({ seatId, lockedBy }) => {
@@ -523,7 +549,7 @@ export default function BookingForm() {
         }
       }
 
-      const response = await fetch("/api/auth/booking", {
+      const response = await fetch(apiUrl("/api/auth/booking"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -683,12 +709,16 @@ export default function BookingForm() {
               className={`h-2 w-2 rounded-full ${
                 socketConnected
                   ? "bg-success shadow-[0_0_10px_var(--color-success)]"
-                  : "animate-pulse bg-champagne"
+                  : socketFallback
+                    ? "bg-champagne"
+                    : "animate-pulse bg-champagne"
               }`}
             />
             {socketConnected
               ? "Live seat holds active"
-              : "Syncing live seat holds"}
+              : socketFallback
+                ? "Seat inventory verified on checkout"
+                : "Syncing live seat holds"}
           </div>
         )}
       </header>

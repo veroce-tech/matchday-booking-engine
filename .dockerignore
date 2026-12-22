@@ -17,6 +17,7 @@
 .git/
 .gitignore
 .dockerignore
+.vercel/
 
 # --- Environment Variables & Secrets ---
 **/.env

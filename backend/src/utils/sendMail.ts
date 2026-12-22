@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer"
+import { getBackendBaseUrl, getClientBaseUrl } from "./urls.js"
 
 // Configuration and email utilities
 
@@ -44,7 +45,11 @@ export const sendAdminApprovalEmail = async (
 
   const safeUserEmail = escapeHtml(userEmail)
 
-  const baseUrl = getRequiredEnv("BACKEND_URL").replace(/\/+$/, "")
+  const baseUrl = process.env.BACKEND_URL?.trim()
+    ? process.env.BACKEND_URL.trim().replace(/\/+$/, "")
+    : process.env.VERCEL_URL?.trim()
+      ? getBackendBaseUrl()
+      : getRequiredEnv("BACKEND_URL").replace(/\/+$/, "")
   const encodedToken = encodeURIComponent(approvalToken)
   const verifyUrl = `${baseUrl}/api/auth/verify-admin/${encodedToken}?action=approve`
   const rejectUrl = `${baseUrl}/api/auth/verify-admin/${encodedToken}?action=reject`
@@ -160,7 +165,12 @@ export const sendPasswordResetEmail = async (
     },
   })
 
-  const baseUrl = getRequiredEnv("CLIENT_URL").replace(/\/+$/, "")
+  const baseUrl = process.env.CLIENT_URL?.trim()
+    ? process.env.CLIENT_URL.trim().replace(/\/+$/, "")
+    : process.env.VERCEL_URL?.trim() ||
+        process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
+      ? getClientBaseUrl()
+      : getRequiredEnv("CLIENT_URL").replace(/\/+$/, "")
   const resetUrl = `${baseUrl}/reset-password/${encodeURIComponent(resetToken)}`
   const safeResetUrl = escapeHtml(resetUrl)
 

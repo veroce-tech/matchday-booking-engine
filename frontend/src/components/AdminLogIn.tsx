@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from "react"
 import { NavLink, useLocation, useNavigate } from "react-router-dom"
 import { useAuth } from "../context/AuthContext"
 import validateUserCredentials from "../context/validateUserCredentials"
+import { apiUrl } from "../utils/api"
 import { getRedirectTarget, parseAuthResponse } from "../utils/authResponse"
 
 export default function AdminLogIn() {
@@ -27,7 +28,7 @@ export default function AdminLogIn() {
     const role = "admin"
 
     try {
-      const res = await fetch("/api/auth/login", {
+      const res = await fetch(apiUrl("/api/auth/login"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

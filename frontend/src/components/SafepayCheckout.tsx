@@ -4,6 +4,7 @@ import {
   formatFixtureKickoffDate,
   formatFixtureKickoffTime,
 } from "../utils/fixtureTiming"
+import { apiUrl } from "../utils/api"
 import { ShieldCheckIcon } from "./ui/Icons"
 
 interface CheckoutReservation {
@@ -66,7 +67,7 @@ export default function SafepayCheckout() {
       try {
         const query = new URLSearchParams({ bookingId, tracker })
         const response = await fetch(
-          `/api/auth/payment/verify?${query.toString()}`,
+          apiUrl(`/api/auth/payment/verify?${query.toString()}`),
           { credentials: "include", signal: controller.signal },
         )
         const data: unknown = await response.json()
@@ -101,12 +102,15 @@ export default function SafepayCheckout() {
     setError("")
 
     try {
-      const response = await fetch("/api/auth/payment/sandbox-complete", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ bookingId, tracker, action }),
-      })
+      const response = await fetch(
+        apiUrl("/api/auth/payment/sandbox-complete"),
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ bookingId, tracker, action }),
+        },
+      )
       const data: unknown = await response.json()
       if (!response.ok || !isRecord(data)) {
         setError(

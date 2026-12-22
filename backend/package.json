@@ -12,6 +12,7 @@
     "migrate": "tsx src/scripts/migrate.ts",
     "migrate:prod": "node dist/scripts/migrate.js",
     "seed": "tsx src/scripts/seedFixtures.ts",
+    "seed:prod": "node dist/scripts/seedFixtures.js",
     "start": "node dist/server.js"
   },
   "dependencies": {

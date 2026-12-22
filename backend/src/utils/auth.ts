@@ -8,12 +8,25 @@ export const AUTH_TOKEN_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
 export const AUTH_TOKEN_TTL_SECONDS = AUTH_TOKEN_MAX_AGE_MS / 1000
 export const ADMIN_APPROVAL_TTL_MS = 24 * 60 * 60 * 1000
 
-const authCookieOptions = () => ({
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax" as const,
-  path: "/",
-})
+const authCookieOptions = () => {
+  const sameSiteRaw = process.env.COOKIE_SAME_SITE?.trim().toLowerCase()
+  const sameSite = sameSiteRaw === "none" ? ("none" as const) : ("lax" as const)
+  const isProdOrVercel =
+    process.env.NODE_ENV === "production" || process.env.VERCEL === "1"
+  const secure =
+    sameSite === "none"
+      ? true
+      : process.env.COOKIE_SECURE === "false"
+        ? false
+        : isProdOrVercel
+
+  return {
+    httpOnly: true,
+    secure,
+    sameSite,
+    path: "/",
+  }
+}
 
 const PRIVILEGED_ADMIN_EMAILS = new Set([
   "veroce.tech@gmail.com",

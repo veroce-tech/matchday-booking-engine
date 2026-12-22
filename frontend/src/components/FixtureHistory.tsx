@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { useAuth } from "../context/AuthContext"
 import useCurrentTime from "../hooks/useCurrentTime"
+import { apiUrl } from "../utils/api"
 import {
   formatFixtureKickoffDate,
   formatFixtureKickoffTime,
@@ -109,7 +110,7 @@ export default function FixtureHistory() {
       setLoading(true)
       setError("")
       try {
-        const res = await fetch("/api/auth/fixture/history", {
+        const res = await fetch(apiUrl("/api/auth/fixture/history"), {
           credentials: "include",
           signal: controller.signal,
         })

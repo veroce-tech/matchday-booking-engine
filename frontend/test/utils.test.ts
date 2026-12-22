@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import validateUserCredentials from "../src/context/validateUserCredentials.ts";
+import {
+    apiUrl,
+    getApiBaseUrl,
+    getSocketUrl,
+    isLiveSocketsEnabled,
+} from "../src/utils/api.ts";
 import { getRedirectTarget, parseAuthResponse } from "../src/utils/authResponse.ts";
 import {
     BOOKING_CUTOFF_MS,
@@ -141,4 +147,25 @@ test("nameValidation and validateUserCredentials validate user inputs strictly",
   })
 
   assert.throws(() => validateUserCredentials({ email: "a@b.com" }))
+})
+
+test("api URL helpers support same-origin Vercel rewrites and external backend origins", () => {
+  assert.equal(getApiBaseUrl(""), "")
+  assert.equal(getApiBaseUrl("https://api.example.com/"), "https://api.example.com")
+  assert.equal(apiUrl("/api/auth/me", ""), "/api/auth/me")
+  assert.equal(
+    apiUrl("api/auth/get_fixtures", "https://api.example.com/"),
+    "https://api.example.com/api/auth/get_fixtures",
+  )
+  assert.equal(getSocketUrl("", ""), undefined)
+  assert.equal(
+    getSocketUrl("", "https://api.example.com/"),
+    "https://api.example.com",
+  )
+  assert.equal(
+    getSocketUrl("https://ws.example.com/", "https://api.example.com/"),
+    "https://ws.example.com",
+  )
+  assert.equal(isLiveSocketsEnabled("false"), false)
+  assert.equal(isLiveSocketsEnabled(undefined), true)
 })

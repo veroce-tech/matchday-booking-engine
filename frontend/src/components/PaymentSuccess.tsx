@@ -4,6 +4,7 @@ import {
   formatFixtureKickoffDate,
   formatFixtureKickoffTime,
 } from "../utils/fixtureTiming"
+import { apiUrl } from "../utils/api"
 import { ShieldCheckIcon } from "./ui/Icons"
 
 interface VerifiedReservation {
@@ -68,7 +69,7 @@ export default function PaymentSuccess() {
         if (bookingId) params.set("bookingId", bookingId)
         if (tracker) params.set("tracker", tracker)
         const response = await fetch(
-          `/api/auth/payment/verify?${params.toString()}`,
+          apiUrl(`/api/auth/payment/verify?${params.toString()}`),
           { credentials: "include", signal: controller.signal },
         )
         const data: unknown = await response.json()

@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from "react"
 import { NavLink, useLocation, useNavigate } from "react-router-dom"
 import { useAuth } from "../context/AuthContext"
 import validateUserCredentials from "../context/validateUserCredentials"
+import { apiUrl } from "../utils/api"
 import { getRedirectTarget, parseAuthResponse } from "../utils/authResponse"
 import { getNameValidationError } from "../utils/nameValidation"
 
@@ -36,7 +37,7 @@ export default function UserSignUp() {
     const role = "user"
 
     try {
-      const res = await fetch("/api/auth/signup", {
+      const res = await fetch(apiUrl("/api/auth/signup"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

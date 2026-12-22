@@ -92,6 +92,34 @@ For a compiled production build with Docker Compose (running migrations before b
 docker compose -f docker-compose.prod.yml up --build -d
 ```
 
+## Deploying with Vercel
+
+The repository supports both **Unified Vercel Deployment** (single project from repository root using [vercel.json](./vercel.json) and [api/index.js](./api/index.js)) and **Split Deployment** (frontend on Vercel via [frontend/vercel.json](./frontend/vercel.json) + backend running in Docker / a Node host).
+
+### Unified Vercel Deployment (Repository Root)
+
+1. Connect the repository root in Vercel (Framework Preset: **Other** or auto-detected via `vercel.json`).
+2. Provision a **MongoDB Atlas** cluster (M0+ replica set) and apply schema migrations against it once from your terminal:
+   ```sh
+   MONGO_URI="<atlas-uri>" pnpm migrate
+   ```
+3. Configure these Environment Variables in your Vercel Project Settings:
+   - `NODE_ENV=production`
+   - `MONGO_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/matchday?retryWrites=true&w=majority`
+   - `JWT_SECRET=<output of openssl rand -base64 48>`
+   - `SAFEPAY_ENVIRONMENT=sandbox`
+   - `SAFEPAY_MODE=local_sandbox` (or `api` with `SAFEPAY_API_KEY` & `SAFEPAY_V1_SECRET`)
+   - `SAFEPAY_WEBHOOK_SECRET=<your sandbox webhook secret>`
+   - `EMAIL_TO`, `EMAIL_SENDER`, `EMAIL_SENDER_PASSWORD`
+   - Optional: `VITE_LIVE_SOCKETS=false` (Vercel Serverless Functions do not support persistent WebSocket connections; seat inventory is verified transactionally on checkout).
+4. Deploy with `vercel --prod` or git push.
+
+### Split Vercel Frontend + Container Backend (Full WebSocket Support)
+
+If you want real-time Socket.IO seat holds in production:
+1. Deploy the backend container ([backend/Dockerfile](./backend/Dockerfile)) alongside MongoDB (`MONGO_URI` pointing to a replica set), setting `CLIENT_URL=https://<your-frontend>.vercel.app`, `BACKEND_URL=https://<your-api-domain>`, `TRUST_PROXY=1`, and `COOKIE_SAME_SITE=none` (cross-site) or host behind one domain.
+2. In Vercel, set Root Directory to `frontend` (using [frontend/vercel.json](./frontend/vercel.json)) and add `VITE_API_BASE_URL=https://<your-api-domain>`.
+
 ## Workspace commands
 
 | Command                       | Purpose                                        |

@@ -10,10 +10,11 @@ build/
 coverage/
 *.tsbuildinfo
 
-# --- Environment Variables ---
+# --- Environment Variables & Deploy Metadata ---
 .env
 .env.*
 !.env.example
+.vercel
 
 # --- Logs & Operating System Files ---
 *.log

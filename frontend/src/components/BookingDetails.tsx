@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import useCurrentTime from "../hooks/useCurrentTime"
+import { apiUrl } from "../utils/api"
 import {
   formatFixtureKickoffDate,
   formatFixtureKickoffTime,
@@ -145,7 +146,7 @@ export default function BookingDetails() {
       if (!bookingId) return
       try {
         const response = await fetch(
-          `/api/auth/booking/${encodeURIComponent(bookingId)}`,
+          apiUrl(`/api/auth/booking/${encodeURIComponent(bookingId)}`),
           { credentials: "include", signal: controller.signal },
         )
         const data: unknown = await response.json()
@@ -188,7 +189,7 @@ export default function BookingDetails() {
     setNotice("")
     try {
       const response = await fetch(
-        `/api/auth/booking/${encodeURIComponent(bookingId)}`,
+        apiUrl(`/api/auth/booking/${encodeURIComponent(bookingId)}`),
         { method: "DELETE", credentials: "include" },
       )
       const data: unknown = await response.json()

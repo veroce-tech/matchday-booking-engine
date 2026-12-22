@@ -21,6 +21,7 @@ import {
   createSafepayCheckoutSession,
   getSafepayConfig,
 } from "../utils/safepay.js"
+import { getClientBaseUrl } from "../utils/urls.js"
 
 const bookingSchema = z.strictObject({
   fixtureId: z.string().regex(/^[a-f\d]{24}$/i, {
@@ -78,9 +79,6 @@ export const bookingResponse = (booking: IBooking) => ({
   paymentMethod: booking.paymentMethod ?? null,
   paidAt: booking.paidAt?.toISOString() ?? null,
 })
-
-const getClientBaseUrl = () =>
-  (process.env.CLIENT_URL || "http://localhost:5173").replace(/\/+$/, "")
 
 const buildReplayCheckoutUrl = (booking: IBooking): string | null => {
   if (

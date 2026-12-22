@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from "react"
 import { useAuth } from "../context/AuthContext"
 import validateUserCredentials from "../context/validateUserCredentials"
+import { apiUrl } from "../utils/api"
 import { getNameValidationError } from "../utils/nameValidation"
 import ConfirmDialog from "./ConfirmDialog"
 
@@ -64,7 +65,7 @@ export default function Profile() {
     setSubmitting(true)
 
     try {
-      const response = await fetch("/api/auth/profile", {
+      const response = await fetch(apiUrl("/api/auth/profile"), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -118,7 +119,7 @@ export default function Profile() {
 
     setChangingPassword(true)
     try {
-      const response = await fetch("/api/auth/password", {
+      const response = await fetch(apiUrl("/api/auth/password"), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

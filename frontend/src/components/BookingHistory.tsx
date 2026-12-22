@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
+import { apiUrl } from "../utils/api"
 import {
   formatFixtureKickoffDate,
   formatFixtureKickoffTime,
@@ -179,7 +180,7 @@ export default function BookingHistory() {
       setError("")
       try {
         const response = await fetch(
-          `/api/auth/booking/history?page=${page}`,
+          apiUrl(`/api/auth/booking/history?page=${page}`),
           {
             credentials: "include",
             signal: controller.signal,

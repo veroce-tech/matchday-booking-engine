@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
+import { apiUrl } from "../utils/api"
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
@@ -19,7 +20,7 @@ export default function PaymentCancel() {
     const controller = new AbortController()
     const releasePending = async () => {
       try {
-        const response = await fetch("/api/auth/payment/cancel", {
+        const response = await fetch(apiUrl("/api/auth/payment/cancel"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",

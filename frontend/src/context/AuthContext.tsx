@@ -1,4 +1,5 @@
 import validateUserCredentials from "./validateUserCredentials"
+import { apiUrl } from "../utils/api"
 import {
   createContext,
   useCallback,
@@ -104,7 +105,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   // Centralized logout handler
   const logout = async () => {
-    const res = await fetch("/api/auth/logout", {
+    const res = await fetch(apiUrl("/api/auth/logout"), {
       method: "POST",
       credentials: "include",
     })
@@ -116,7 +117,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }
 
   const refreshFixtures = useCallback(async (signal?: AbortSignal) => {
-    const res = await fetch("/api/auth/get_fixtures", {
+    const res = await fetch(apiUrl("/api/auth/get_fixtures"), {
       method: "GET",
       credentials: "include",
       signal,
@@ -139,7 +140,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     const fetchMe = async () => {
       try {
-        const res = await fetch("/api/auth/me", {
+        const res = await fetch(apiUrl("/api/auth/me"), {
           method: "GET",
           credentials: "include", // Sends the httpOnly JWT cookie automatically
           signal: controller.signal,

@@ -1,5 +1,6 @@
 import { useState, type SubmitEvent } from "react"
 import { Link, useParams } from "react-router-dom"
+import { apiUrl } from "../utils/api"
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
@@ -34,9 +35,11 @@ export default function PasswordReset() {
     setSubmitting(true)
     try {
       const response = await fetch(
-        token
-          ? `/api/auth/password-reset/${encodeURIComponent(token)}`
-          : "/api/auth/password-reset/request",
+        apiUrl(
+          token
+            ? `/api/auth/password-reset/${encodeURIComponent(token)}`
+            : "/api/auth/password-reset/request",
+        ),
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },

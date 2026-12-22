@@ -1,15 +1,8 @@
 import mongoose from "mongoose"
 
-export const connectDB = async () => {
-  const mongoUri = process.env.MONGO_URI
+let pendingConnection: Promise<void> | null = null
 
-  if (!mongoUri) {
-    throw new Error(
-      "The MongoDB connection is not configured. Set MONGO_URI to a valid connection string.",
-    )
-  }
-
-  await mongoose.connect(mongoUri)
+const verifyReplicaSetOrSharded = async () => {
   const hello = await mongoose.connection.db?.admin().command({ hello: 1 })
   if (typeof hello?.setName !== "string" && hello?.msg !== "isdbgrid") {
     await mongoose.disconnect()
@@ -17,5 +10,34 @@ export const connectDB = async () => {
       "MongoDB transactions require MONGO_URI to connect to a replica set or sharded cluster.",
     )
   }
-  console.log("MongoDB connection established.")
+}
+
+export const connectDB = async () => {
+  if (mongoose.connection.readyState === 1) {
+    return
+  }
+
+  if (pendingConnection) {
+    await pendingConnection
+    return
+  }
+
+  const mongoUri = process.env.MONGO_URI?.trim()
+  if (!mongoUri) {
+    throw new Error(
+      "The MongoDB connection is not configured. Set MONGO_URI to a valid connection string.",
+    )
+  }
+
+  pendingConnection = (async () => {
+    await mongoose.connect(mongoUri)
+    await verifyReplicaSetOrSharded()
+    console.log("MongoDB connection established.")
+  })()
+
+  try {
+    await pendingConnection
+  } finally {
+    pendingConnection = null
+  }
 }

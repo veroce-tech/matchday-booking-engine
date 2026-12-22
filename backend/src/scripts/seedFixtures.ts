@@ -1,12 +1,14 @@
+import { existsSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 import dotenv from "dotenv"
 import mongoose from "mongoose"
 import { z } from "zod"
 import { connectDB } from "../config/db.js"
 import { Fixture } from "../models/Fixtures.js"
 
-dotenv.config({ path: resolve(process.cwd(), ".env") })
+dotenv.config({ path: fileURLToPath(new URL("../../.env", import.meta.url)) })
 
 const seedFixtureSchema = z.strictObject({
   competition: z.string().trim().min(1).max(100),
@@ -32,12 +34,18 @@ const run = async () => {
   const [confirmation, sourcePath] = process.argv.slice(2)
   if (confirmation !== "--apply" || !sourcePath) {
     throw new Error(
-      "Usage: pnpm --dir backend seed -- --apply <path-to-fixtures.json>",
+      "Usage: pnpm migrate && pnpm seed -- --apply seeds/fixtures.example.json",
     )
   }
 
+  const packageRoot = fileURLToPath(new URL("../..", import.meta.url))
+  const cwdPath = resolve(process.cwd(), sourcePath)
+  const resolvedSourcePath = existsSync(cwdPath)
+    ? cwdPath
+    : resolve(packageRoot, sourcePath)
+
   const fixturesInput: unknown = JSON.parse(
-    await readFile(resolve(process.cwd(), sourcePath), "utf8"),
+    await readFile(resolvedSourcePath, "utf8"),
   )
   const result = fixtureSeedSchema.safeParse(fixturesInput)
   if (!result.success) {
