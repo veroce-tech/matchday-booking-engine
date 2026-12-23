@@ -4,7 +4,7 @@ x-build-args: &build-args
 
 services:
   mongo:
-    image: mongo:9.0.8
+    image: mongo:9.0.9
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     volumes:
       - mongo_prod_data:/data/db
