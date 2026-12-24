@@ -187,12 +187,14 @@
 
 html {
   min-height: 100%;
+  overflow-x: clip;
   color-scheme: dark;
   scroll-behavior: smooth;
 }
 
 body {
   min-height: 100vh;
+  overflow-x: clip;
   margin: 0;
   background:
     radial-gradient(

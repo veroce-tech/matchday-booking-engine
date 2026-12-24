@@ -6,23 +6,31 @@ const normalizeUrlOrigin = (rawUrl: string): string | null => {
   }
 }
 
-const normalizeVercelHostOrigin = (rawHost: string | undefined): string | null => {
+const normalizeHostOrigin = (rawHost: string | undefined): string | null => {
   const trimmed = rawHost?.trim()
   if (!trimmed) return null
   const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
   return normalizeUrlOrigin(candidate)
 }
 
+const getNetlifyPrimaryOrigin = (): string | null =>
+  normalizeHostOrigin(process.env.URL) ??
+  normalizeHostOrigin(process.env.DEPLOY_PRIME_URL) ??
+  normalizeHostOrigin(process.env.DEPLOY_URL)
+
 export const getClientBaseUrl = (): string => {
   const explicit = process.env.CLIENT_URL?.trim()
   if (explicit) return explicit.replace(/\/+$/, "")
 
-  const vercelProd = normalizeVercelHostOrigin(
+  const netlifyOrigin = getNetlifyPrimaryOrigin()
+  if (netlifyOrigin) return netlifyOrigin
+
+  const vercelProd = normalizeHostOrigin(
     process.env.VERCEL_PROJECT_PRODUCTION_URL,
   )
   if (vercelProd) return vercelProd
 
-  const vercelUrl = normalizeVercelHostOrigin(process.env.VERCEL_URL)
+  const vercelUrl = normalizeHostOrigin(process.env.VERCEL_URL)
   if (vercelUrl) return vercelUrl
 
   return "http://localhost:5173"
@@ -32,7 +40,10 @@ export const getBackendBaseUrl = (fallbackPort = 5000): string => {
   const explicit = process.env.BACKEND_URL?.trim()
   if (explicit) return explicit.replace(/\/+$/, "")
 
-  const vercelUrl = normalizeVercelHostOrigin(process.env.VERCEL_URL)
+  const netlifyOrigin = getNetlifyPrimaryOrigin()
+  if (netlifyOrigin) return netlifyOrigin
+
+  const vercelUrl = normalizeHostOrigin(process.env.VERCEL_URL)
   if (vercelUrl) return vercelUrl
 
   return `http://localhost:${fallbackPort}`
@@ -58,13 +69,16 @@ export const resolveAllowedOrigins = (fallbackPort = 5000): Set<string> => {
     getBackendBaseUrl(fallbackPort),
   ]
 
-  const vercelHosts = [
+  const hostedUrls = [
+    process.env.URL,
+    process.env.DEPLOY_PRIME_URL,
+    process.env.DEPLOY_URL,
     process.env.VERCEL_URL,
     process.env.VERCEL_BRANCH_URL,
     process.env.VERCEL_PROJECT_PRODUCTION_URL,
   ]
-  for (const host of vercelHosts) {
-    const origin = normalizeVercelHostOrigin(host)
+  for (const host of hostedUrls) {
+    const origin = normalizeHostOrigin(host)
     if (origin) candidates.push(origin)
   }
 

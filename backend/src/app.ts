@@ -19,7 +19,9 @@ export const parseTrustProxy = (
   raw: string | undefined,
 ): boolean | number | string => {
   if (!raw || !raw.trim()) {
-    return process.env.VERCEL === "1" ? 1 : false
+    return process.env.NETLIFY === "true" || process.env.VERCEL === "1"
+      ? 1
+      : false
   }
   const value = raw.trim()
   if (value === "true") return true

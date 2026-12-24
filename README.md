@@ -92,6 +92,24 @@ For a compiled production build with Docker Compose (running migrations before b
 docker compose -f docker-compose.prod.yml up --build -d
 ```
 
+## Deploying with Netlify
+
+The repository includes [netlify.toml](./netlify.toml) and a Netlify Functions v2 Express adapter ([netlify/functions/api.mjs](./netlify/functions/api.mjs)) so both the frontend (`frontend/dist`) and backend API (`/api/*`, `/healthz`) run together on Netlify.
+
+1. Connect your repository in Netlify — leave the base directory at the repository root (`.`). Netlify reads [netlify.toml](./netlify.toml) automatically (`pnpm install --frozen-lockfile && pnpm --filter backend build && VITE_LIVE_SOCKETS=false pnpm --filter frontend build`).
+2. In **MongoDB Atlas → Network Access**, allow `0.0.0.0/0` (serverless functions use dynamic IPs), and run `pnpm migrate` once from your terminal against your Atlas URI.
+3. Add these **Environment Variables** in Netlify Site Configuration (Production & Deploy Previews):
+   - `NODE_ENV=production`
+   - `MONGO_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/matchday?retryWrites=true&w=majority` (`MONGODB_URI` is also accepted as an alias)
+   - `JWT_SECRET=<output of openssl rand -base64 48>`
+   - `SAFEPAY_ENVIRONMENT=sandbox`
+   - `SAFEPAY_MODE=api` (with `SAFEPAY_API_KEY`, `SAFEPAY_V1_SECRET`, `SAFEPAY_WEBHOOK_SECRET`) or `local_sandbox` (with `SAFEPAY_WEBHOOK_SECRET`)
+   - `EMAIL_TO`, `EMAIL_SENDER`, `EMAIL_SENDER_PASSWORD`
+4. Deploy and smoke-test:
+   - Open `https://<your-site>.netlify.app/healthz` — should return HTTP `200` with `{"ok": true, "database": "connected"}`.
+   - `VITE_LIVE_SOCKETS=false` is set automatically in [netlify.toml](./netlify.toml); `/socket.io/*` returns `404` JSON instead of HTML, and seat inventory is verified transactionally on checkout.
+   - If using `SAFEPAY_MODE=api`, set your Safepay Sandbox webhook URL to `https://<your-site>.netlify.app/api/webhooks/safepay`.
+
 ## Deploying with Vercel
 
 The repository supports both **Unified Vercel Deployment** (single project from repository root using [vercel.json](./vercel.json) and [api/index.js](./api/index.js)) and **Split Deployment** (frontend on Vercel via [frontend/vercel.json](./frontend/vercel.json) + backend running in Docker / a Node host).

@@ -11,14 +11,16 @@ export const ADMIN_APPROVAL_TTL_MS = 24 * 60 * 60 * 1000
 const authCookieOptions = () => {
   const sameSiteRaw = process.env.COOKIE_SAME_SITE?.trim().toLowerCase()
   const sameSite = sameSiteRaw === "none" ? ("none" as const) : ("lax" as const)
-  const isProdOrVercel =
-    process.env.NODE_ENV === "production" || process.env.VERCEL === "1"
+  const isHostedRuntime =
+    process.env.NODE_ENV === "production" ||
+    process.env.NETLIFY === "true" ||
+    process.env.VERCEL === "1"
   const secure =
     sameSite === "none"
       ? true
       : process.env.COOKIE_SECURE === "false"
         ? false
-        : isProdOrVercel
+        : isHostedRuntime
 
   return {
     httpOnly: true,

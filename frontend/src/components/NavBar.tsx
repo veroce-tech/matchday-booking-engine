@@ -82,7 +82,7 @@ export default function NavBar() {
               <img src={logo} alt="" className="h-5 w-auto" />
             </span>
             <span>
-              <span className="block font-display text-sm font-semibold tracking-[0.1em] text-beige">
+              <span className="block whitespace-nowrap font-display text-sm font-semibold tracking-[0.1em] text-beige">
                 VELOCE PITCH
               </span>
               <span className="block text-[0.6rem] uppercase tracking-[0.2em] text-muted">
@@ -113,7 +113,7 @@ export default function NavBar() {
 
         <nav
           aria-label="Main navigation"
-          className="-mx-1 flex items-center gap-1 overflow-x-auto rounded-full border border-border-subtle bg-surface/55 p-1 lg:mx-0"
+          className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-border-subtle bg-surface/55 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {navItems.map((item) => (
             <NavLink key={item.to} to={item.to} className={navClass}>
@@ -233,7 +233,7 @@ function AccountControl({
       {menuOpen && (
         <div
           role="menu"
-          className="absolute right-0 top-full z-50 mt-2 w-60 overflow-hidden rounded-2xl border border-border-strong bg-surface p-1.5 shadow-[0_24px_64px_rgb(0_0_0_/55%)]"
+          className="absolute right-0 top-full z-50 mt-2 w-60 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border-strong bg-surface p-1.5 shadow-[0_24px_64px_rgb(0_0_0_/55%)]"
         >
           <div className="border-b border-border-subtle px-3 py-2.5">
             <p className="truncate text-xs font-semibold text-beige">

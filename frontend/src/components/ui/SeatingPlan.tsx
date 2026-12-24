@@ -27,7 +27,7 @@ export default function SeatingPlan({
   return (
     <section
       aria-labelledby="seat-map-heading"
-      className="luxury-card p-5 sm:p-7"
+      className="luxury-card p-4 sm:p-7"
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -68,11 +68,12 @@ export default function SeatingPlan({
         </p>
       </div>
 
-      <div
-        className="mx-auto max-w-lg space-y-2.5"
-        role="group"
-        aria-label="Available seats"
-      >
+      <div className="overflow-x-auto pb-1">
+        <div
+          className="mx-auto min-w-[19rem] max-w-lg space-y-2.5"
+          role="group"
+          aria-label="Available seats"
+        >
         {ROWS.map((row) => (
           <div key={row} className="grid grid-cols-[1.5rem_1fr] items-center gap-2 sm:gap-3">
             <span
@@ -134,6 +135,7 @@ export default function SeatingPlan({
             </div>
           </div>
         ))}
+        </div>
       </div>
 
       <div

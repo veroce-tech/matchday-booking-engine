@@ -61,7 +61,7 @@ export default function Dashboard() {
 
   return (
     <div className="pb-20 text-text-primary">
-      <section className="relative isolate flex min-h-[min(78vh,740px)] items-end overflow-hidden border-b border-border sm:min-h-160">
+      <section className="relative isolate flex min-h-[min(72vh,700px)] items-end overflow-hidden border-b border-border sm:min-h-160">
         <img
           src={stadiumImage}
           alt="A modern European soccer stadium illuminated for an evening match"
@@ -71,12 +71,12 @@ export default function Dashboard() {
         <div className="absolute inset-0 -z-10 bg-linear-to-r from-background via-background/78 to-background/25" />
         <div className="absolute inset-0 -z-10 bg-linear-to-t from-background via-background/25 to-background/20" />
 
-        <div className="mx-auto w-full max-w-7xl px-5 pb-14 pt-28 sm:px-8 sm:pb-20 lg:px-12">
+        <div className="mx-auto w-full max-w-7xl px-5 pb-14 pt-14 sm:px-8 sm:pb-20 sm:pt-28 lg:px-12">
           <p className="mb-5 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.22em] text-champagne">
             <span className="h-px w-8 bg-champagne" />
             Veloce Pitch · Curated matchday access
           </p>
-          <h1 className="max-w-3xl font-display text-5xl font-semibold leading-[1.03] tracking-normal text-beige sm:text-6xl lg:text-7xl">
+          <h1 className="max-w-3xl font-display text-4xl font-semibold leading-[1.05] tracking-normal text-beige sm:text-6xl lg:text-7xl">
             Be there for the moments that matter.
           </h1>
           <p className="mt-6 max-w-xl text-base leading-7 text-beige/85 sm:text-lg">

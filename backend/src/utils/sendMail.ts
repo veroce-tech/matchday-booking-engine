@@ -45,9 +45,15 @@ export const sendAdminApprovalEmail = async (
 
   const safeUserEmail = escapeHtml(userEmail)
 
+  const hasHostedBackendUrl = Boolean(
+    process.env.URL?.trim() ||
+      process.env.DEPLOY_PRIME_URL?.trim() ||
+      process.env.DEPLOY_URL?.trim() ||
+      process.env.VERCEL_URL?.trim(),
+  )
   const baseUrl = process.env.BACKEND_URL?.trim()
     ? process.env.BACKEND_URL.trim().replace(/\/+$/, "")
-    : process.env.VERCEL_URL?.trim()
+    : hasHostedBackendUrl
       ? getBackendBaseUrl()
       : getRequiredEnv("BACKEND_URL").replace(/\/+$/, "")
   const encodedToken = encodeURIComponent(approvalToken)
@@ -165,10 +171,16 @@ export const sendPasswordResetEmail = async (
     },
   })
 
+  const hasHostedClientUrl = Boolean(
+    process.env.URL?.trim() ||
+      process.env.DEPLOY_PRIME_URL?.trim() ||
+      process.env.DEPLOY_URL?.trim() ||
+      process.env.VERCEL_URL?.trim() ||
+      process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim(),
+  )
   const baseUrl = process.env.CLIENT_URL?.trim()
     ? process.env.CLIENT_URL.trim().replace(/\/+$/, "")
-    : process.env.VERCEL_URL?.trim() ||
-        process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
+    : hasHostedClientUrl
       ? getClientBaseUrl()
       : getRequiredEnv("CLIENT_URL").replace(/\/+$/, "")
   const resetUrl = `${baseUrl}/reset-password/${encodeURIComponent(resetToken)}`
